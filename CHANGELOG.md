@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.43.1 — 2026-12-02
+**Encabezado con logo del donante más ordenado**
+- Con logo del donante, el título del documento se compacta (tipo en dos líneas, número y estado más pequeños) y queda centrado; el logo crece, se centra como el de la organización y se separa del título con una línea fina. Sin logo del donante el encabezado no cambia.
+
 ## 1.43.0 — 2026-12-02
 **Logo del donante en los documentos impresos de cada proyecto**
 - Proyectos / Donantes: cada proyecto puede tener el logo de su donante (PNG, JPG o WEBP, máx. 2 MB). Se elige, cambia o quita en el formulario del proyecto y se ve en su tarjeta.

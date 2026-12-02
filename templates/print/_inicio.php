@@ -111,15 +111,29 @@ body {
 }
 
 .doc-title-block { text-align: right; flex-shrink: 0; margin-left: auto; }
-/* Logo del donante del proyecto (_donante.php): extremo derecho, a la altura del de la organización */
+/* Logo del donante del proyecto (_donante.php): extremo derecho, centrado como el de la organización
+   y separado del título por una línea. Con logo, el título se compacta para darle el espacio. */
 .donante-logo {
-  height: 52px;
+  height: 64px;
   width: auto;
-  max-width: 150px;
+  max-width: 180px;
   object-fit: contain;
   flex-shrink: 0;
   align-self: center;
+  padding-left: 16px;
+  border-left: 1px solid #e2e8f0;
 }
+.doc-header:has(.donante-logo) { align-items: center; }
+.doc-header:has(.donante-logo) .doc-title-block { max-width: 175px; }
+.doc-header:has(.donante-logo) .doc-type {
+  font-size: 7pt;
+  letter-spacing: .08em;
+  white-space: normal;
+  line-height: 1.3;
+  margin-bottom: 3px;
+}
+.doc-header:has(.donante-logo) .doc-number { font-size: 14pt; }
+.doc-header:has(.donante-logo) .doc-estado { margin-top: 4px; font-size: 7pt; }
 .doc-type {
   font-size: 8pt;
   font-weight: 700;
