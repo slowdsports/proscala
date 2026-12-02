@@ -17,22 +17,37 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
               'moneda'=>$_POST['moneda']??'HNL',
               'responsable_id'=>$_POST['responsable_id']?:null,
               'estado'=>$_POST['estado']??'activo'];
+        // Logo del donante (sale a la derecha en los documentos impresos del proyecto)
+        $nuevoLogo = (($_FILES['logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)
+            ? guardarLogoSubido($_FILES['logo'], 'empresa' . (int)$_SESSION['empresa_id'] . '_proy') : null;
+        $quitarLogo = !$nuevoLogo && !empty($_POST['quitar_logo']);
+        $anterior = '';
+        if ($pid) { $s = $pdo->prepare("SELECT logo FROM proyectos WHERE id=?"); $s->execute([$pid]); $anterior = rutaLogo($s->fetchColumn() ?: ''); }
         try {
             if ($pid) {
                 $pdo->prepare("UPDATE proyectos SET codigo=?,nombre=?,donante=?,descripcion=?,fecha_inicio=?,fecha_fin=?,presupuesto_total=?,moneda=?,responsable_id=?,estado=? WHERE id=?")
                     ->execute([...array_values($d), $pid]);
-                jsonOk([],'Proyecto actualizado.');
             } else {
                 $pdo->prepare("INSERT INTO proyectos (codigo,nombre,donante,descripcion,fecha_inicio,fecha_fin,presupuesto_total,moneda,responsable_id,estado) VALUES (?,?,?,?,?,?,?,?,?,?)")
                     ->execute(array_values($d));
-                jsonOk(['id'=>$pdo->lastInsertId()],'Proyecto creado.');
+                $pid = (int)$pdo->lastInsertId();
             }
-        } catch(PDOException $e){ jsonErr($e->getCode()==23000?'El código ya existe.':$e->getMessage()); }
+        } catch(PDOException $e){
+            if ($nuevoLogo) @unlink(__DIR__ . '/' . LOGOS_DIR . $nuevoLogo);
+            jsonErr($e->getCode()==23000?'El código ya existe.':$e->getMessage());
+        }
+        if ($nuevoLogo || $quitarLogo) {
+            $pdo->prepare("UPDATE proyectos SET logo=? WHERE id=?")->execute([$nuevoLogo, $pid]);
+            if ($anterior) @unlink(__DIR__ . '/' . $anterior);
+        }
+        jsonOk(['id'=>$pid], (int)($_POST['id'] ?? 0) ? 'Proyecto actualizado.' : 'Proyecto creado.');
     }
     jsonErr('Acción desconocida.');
 }
 
 $proyectos = $pdo->query("SELECT p.*,CONCAT(e.nombre,' ',e.apellidos) as resp_nombre FROM proyectos p LEFT JOIN empleados e ON p.responsable_id=e.id ORDER BY p.estado,p.nombre")->fetchAll();
+foreach ($proyectos as &$p) { $r = rutaLogo($p['logo']); $p['logo_url'] = $r ? BASE_URL . $r : ''; }
+unset($p);
 $empleados = $pdo->query("SELECT id,CONCAT(nombre,' ',apellidos) as nombre FROM empleados WHERE activo=1 ORDER BY apellidos")->fetchAll();
 include __DIR__ . '/includes/header.php';
 ?>
@@ -50,6 +65,7 @@ include __DIR__ . '/includes/header.php';
           <?= estadoBadge($p['estado']) ?>
         </div>
         <h5 style="font-size:.95rem;margin-bottom:.5rem;"><?= htmlspecialchars($p['nombre']) ?></h5>
+        <?php if($p['logo_url']): ?><img src="<?= htmlspecialchars($p['logo_url']) ?>" alt="Logo del donante" style="max-height:36px;max-width:140px;object-fit:contain;display:block;margin-bottom:.4rem;"><?php endif; ?>
         <?php if($p['donante']): ?><p style="font-size:.8rem;color:var(--ah-gray);margin-bottom:.3rem;"><i class="fas fa-handshake"></i> <?= htmlspecialchars($p['donante']) ?></p><?php endif; ?>
         <div style="font-size:.8rem;" class="mt-2">
           <span class="me-3"><i class="fas fa-calendar text-blue"></i> <?= fmtFecha($p['fecha_inicio']??'') ?> — <?= fmtFecha($p['fecha_fin']??'') ?></span><br>
@@ -96,6 +112,22 @@ include __DIR__ . '/includes/header.php';
               <select name="responsable_id" id="py-resp" class="form-select"><option value="">--</option><?php foreach($empleados as $e): ?><option value="<?= $e['id'] ?>"><?= htmlspecialchars($e['nombre']) ?></option><?php endforeach; ?></select>
             </div>
             <div class="col-12"><label class="form-label">Descripción / Objetivos</label><textarea name="descripcion" id="py-desc" class="form-control" rows="3"></textarea></div>
+            <div class="col-12">
+              <label class="form-label">Logo del Donante</label>
+              <input type="hidden" name="quitar_logo" id="py-quitar-logo" value="">
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <div style="width:180px;height:64px;border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;background:#fff;">
+                  <img id="py-logo-prev" src="" alt="Logo del donante" style="max-width:165px;max-height:56px;display:none">
+                  <span id="py-logo-vacio" class="text-muted" style="font-size:.8rem;">Sin logo</span>
+                </div>
+                <div>
+                  <input type="file" name="logo" id="py-logo-file" accept="image/png,image/jpeg,image/webp" class="d-none" onchange="previewLogoProy(this)">
+                  <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('py-logo-file').click()"><i class="fas fa-upload"></i> Elegir logo</button>
+                  <button type="button" class="btn btn-outline-danger btn-sm ms-1" id="py-btn-quitar-logo" onclick="quitarLogoProy()" style="display:none"><i class="fas fa-trash"></i> Quitar</button>
+                  <div class="text-muted mt-1" style="font-size:.75rem;">PNG, JPG o WEBP, máx. 2 MB. Sale a la derecha en los documentos impresos del proyecto; sin logo, solo sale el de la organización.</div>
+                </div>
+              </div>
+            </div>
           </div>
         </form>
       </div>
@@ -117,8 +149,33 @@ function editProy(p){
     if(el) el.value=p[fk[k]]||'';
   });
   document.getElementById('proy-modal-title').textContent='Editar: '+p.nombre;
+  mostrarLogoProy(p.logo_url||'');
   new bootstrap.Modal(document.getElementById('modal-proy')).show();
 }
+function mostrarLogoProy(url){
+  const img=document.getElementById('py-logo-prev');
+  img.src=url; img.style.display=url?'':'none';
+  document.getElementById('py-logo-vacio').style.display=url?'none':'';
+  document.getElementById('py-btn-quitar-logo').style.display=url?'':'none';
+}
+function previewLogoProy(input){
+  if(!input.files.length) return;
+  document.getElementById('py-quitar-logo').value='';
+  mostrarLogoProy(URL.createObjectURL(input.files[0]));
+}
+function quitarLogoProy(){
+  document.getElementById('py-logo-file').value='';
+  document.getElementById('py-quitar-logo').value='1';
+  mostrarLogoProy('');
+}
+// Al cerrar el modal se limpia, para que "Nuevo Proyecto" no arrastre los datos del último editado
+document.getElementById('modal-proy').addEventListener('hidden.bs.modal', ()=>{
+  document.getElementById('form-proy').reset();
+  document.getElementById('py-id').value='0';
+  document.getElementById('py-quitar-logo').value='';
+  document.getElementById('proy-modal-title').textContent='Nuevo Proyecto';
+  mostrarLogoProy('');
+});
 async function saveProy(){
   const r=await post('proyectos.php',new FormData(document.getElementById('form-proy')));
   if(r.success){Toast.show(r.message,'success');setTimeout(()=>Nav.recargar(),1000);}

@@ -13,16 +13,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($_act === 'logo' || $_act === 'quitar_logo') {
         $anterior = logoEmpresa($pdo);
         $nuevo = '';
-        if ($_act === 'logo') {
-            if (empty($_FILES['logo']) || $_FILES['logo']['error'] !== UPLOAD_ERR_OK) jsonErr('No se recibió ningún archivo.');
-            $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][mime_content_type($_FILES['logo']['tmp_name'])] ?? null;
-            if (!$ext) jsonErr('Solo se permiten imágenes PNG, JPG o WEBP.');
-            if ($_FILES['logo']['size'] > 2 * 1024 * 1024) jsonErr('El logo no debe superar 2 MB.');
-            $dir = __DIR__ . '/' . LOGOS_DIR;
-            if (!is_dir($dir)) mkdir($dir, 0755, true);
-            $nuevo = 'empresa' . (int)$_SESSION['empresa_id'] . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-            if (!move_uploaded_file($_FILES['logo']['tmp_name'], $dir . $nuevo)) jsonErr('No se pudo guardar el archivo.');
-        }
+        if ($_act === 'logo') $nuevo = guardarLogoSubido($_FILES['logo'] ?? null, 'empresa' . (int)$_SESSION['empresa_id']);
         $pdo->prepare("INSERT INTO configuracion (clave, valor, descripcion) VALUES ('logo', ?, 'Logo de la empresa')
                        ON DUPLICATE KEY UPDATE valor = VALUES(valor)")->execute([$nuevo]);
         if ($anterior) @unlink(__DIR__ . '/' . $anterior);

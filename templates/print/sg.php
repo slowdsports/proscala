@@ -147,6 +147,7 @@ require __DIR__ . '/_pagina_inicio.php';
       <div class="doc-number" style="font-size:13pt"><?= htmlspecialchars($doc['numero']) ?></div>
       <div style="font-size:8.5pt;color:#64748b;margin-top:3px">Viáticos de Viaje</div>
     </div>
+    <?php $proyDonante = $doc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
 
   <div class="meta-section" style="background:#f0f5fc;border-color:#dbeafe">

@@ -340,16 +340,56 @@ const LOGOS_DIR = 'assets/uploads/logos/';
 function logoEmpresa(PDO $pdo): string {
     $s = $pdo->prepare("SELECT valor FROM configuracion WHERE clave = 'logo'");
     $s->execute();
-    $archivo = basename((string)$s->fetchColumn());
-    return ($archivo !== '' && is_file(dirname(__DIR__) . '/' . LOGOS_DIR . $archivo)) ? LOGOS_DIR . $archivo : '';
+    return rutaLogo($s->fetchColumn() ?: '');
 }
 
 /** Logo de la empresa como data URI (para documentos impresos y PDF), o '' si no tiene. */
 function logoEmpresaDataUri(PDO $pdo): string {
-    $ruta = logoEmpresa($pdo);
+    return logoDataUri(logoEmpresa($pdo));
+}
+
+/** Ruta relativa de un archivo de logo guardado en LOGOS_DIR, o '' si no existe. */
+function rutaLogo(?string $archivo): string {
+    $archivo = basename((string)$archivo);
+    return ($archivo !== '' && is_file(dirname(__DIR__) . '/' . LOGOS_DIR . $archivo)) ? LOGOS_DIR . $archivo : '';
+}
+
+/** Imagen de LOGOS_DIR como data URI, o '' si la ruta está vacía. */
+function logoDataUri(string $ruta): string {
     if ($ruta === '') return '';
     $abs = dirname(__DIR__) . '/' . $ruta;
     return 'data:' . mime_content_type($abs) . ';base64,' . base64_encode(file_get_contents($abs));
+}
+
+/**
+ * Valida y guarda en LOGOS_DIR un logo subido ($_FILES[...]): PNG, JPG o WEBP de hasta 2 MB.
+ * Devuelve el nombre del archivo guardado; si no es válido responde el error (jsonErr).
+ */
+function guardarLogoSubido(?array $archivo, string $prefijo): string {
+    if (!$archivo || $archivo['error'] !== UPLOAD_ERR_OK) jsonErr('No se recibió ningún archivo.');
+    $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][mime_content_type($archivo['tmp_name'])] ?? null;
+    if (!$ext) jsonErr('Solo se permiten imágenes PNG, JPG o WEBP.');
+    if ($archivo['size'] > 2 * 1024 * 1024) jsonErr('El logo no debe superar 2 MB.');
+    $dir = dirname(__DIR__) . '/' . LOGOS_DIR;
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    $nuevo = $prefijo . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($archivo['tmp_name'], $dir . $nuevo)) jsonErr('No se pudo guardar el archivo.');
+    return $nuevo;
+}
+
+// ── Logo del donante (por proyecto) ────────────────────────────────
+// Sale a la derecha del encabezado de los documentos impresos de ese proyecto.
+/** Logo del donante del proyecto como data URI, o '' si el proyecto no tiene (o no hay proyecto). */
+function logoProyectoDataUri(PDO $pdo, ?int $proyectoId): string {
+    static $cache = [];
+    if (!$proyectoId) return '';
+    $k = spl_object_id($pdo) . "\0" . $proyectoId;
+    if (!isset($cache[$k])) {
+        $s = $pdo->prepare("SELECT logo FROM proyectos WHERE id = ?");
+        $s->execute([$proyectoId]);
+        $cache[$k] = logoDataUri(rutaLogo($s->fetchColumn() ?: ''));
+    }
+    return $cache[$k];
 }
 
 // ── Respuestas JSON ────────────────────────────────────────────────

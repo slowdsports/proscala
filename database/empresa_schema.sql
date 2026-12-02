@@ -874,6 +874,7 @@ CREATE TABLE `proyectos` (
   `codigo` varchar(30) NOT NULL,
   `nombre` varchar(200) NOT NULL,
   `donante` varchar(200) DEFAULT NULL,
+  `logo` varchar(100) DEFAULT NULL,
   `descripcion` text DEFAULT NULL,
   `fecha_inicio` date DEFAULT NULL,
   `fecha_fin` date DEFAULT NULL,

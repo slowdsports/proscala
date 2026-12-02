@@ -11,6 +11,14 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.43.0 — 2026-12-02
+**Logo del donante en los documentos impresos de cada proyecto**
+- Proyectos / Donantes: cada proyecto puede tener el logo de su donante (PNG, JPG o WEBP, máx. 2 MB). Se elige, cambia o quita en el formulario del proyecto y se ve en su tarjeta.
+- En los documentos impresos y PDF de un proyecto con logo, el del donante sale en el extremo derecho del encabezado. El logo de la organización queda a la izquierda, donde estaba. Si el proyecto no tiene logo, o el documento no tiene proyecto, el encabezado no cambia.
+- Aplica a los documentos con un solo proyecto: solicitud de gastos, anticipo y liquidación de viaje (con sus vouchers y reportes), solicitud de compra, cotizaciones, orden de compra, orden de pago, proceso completo de compra, planilla de asignación y su recibo, y la planilla por proyecto filtrada a uno. Las planillas y recibos que reparten entre varios proyectos no llevan logo del donante.
+- Al cerrar el formulario de proyecto se limpia, para que "Nuevo Proyecto" no traiga los datos del último proyecto editado.
+- Base de datos (`actualizar_bd.php`): columna `proyectos.logo`.
+
 ## 1.42.0 — 2026-11-25
 **Auxiliar de Anticipos: saldos al día con las órdenes de pago y los reintegros**
 - El saldo de cada anticipo es ahora: anticipo − liquidado − reintegrado + reembolsado.

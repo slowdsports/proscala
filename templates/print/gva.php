@@ -34,6 +34,7 @@ require __DIR__ . '/_inicio.php';
         <?= fmtFecha($doc['fecha_salida']) ?> – <?= fmtFecha($doc['fecha_regreso']) ?>
       </div>
     </div>
+    <?php $proyDonante = $doc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
 
   <!-- Meta: employee + trip info -->

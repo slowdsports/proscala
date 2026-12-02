@@ -9,7 +9,7 @@
 require_once dirname(__DIR__, 2) . '/config/cotizaciones.php';
 
 $s = $pdo->prepare("SELECT co.*, sc.numero AS sc_numero, sc.descripcion AS sc_desc, sc.presupuesto_estimado,
-    CONCAT(sol.nombre,' ',sol.apellidos) AS sol_nombre, p.codigo AS proy_nombre,
+    CONCAT(sol.nombre,' ',sol.apellidos) AS sol_nombre, p.codigo AS proy_nombre, sc.proyecto_id,
     CONCAT(el.nombre,' ',el.apellidos) AS elab_nombre, CONCAT(ap.nombre,' ',ap.apellidos) AS aprobador_nombre
     FROM cotizaciones co
     JOIN solicitud_compra sc ON co.solicitud_id = sc.id

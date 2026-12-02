@@ -18,4 +18,8 @@
       <div><span class="doc-estado <?= htmlspecialchars($estClass) ?>"><?= ucfirst($estado) ?></span></div>
       <?php endif; ?>
     </div>
+    <?php
+    // Proyecto del documento: el filtro de la planilla por proyecto (plp) o el proyecto_id del documento
+    $proyDonante = $proyFiltro ?? $doc['proyecto_id'] ?? null;
+    require __DIR__ . '/_donante.php'; ?>
   </div>

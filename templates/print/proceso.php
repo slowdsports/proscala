@@ -59,6 +59,7 @@ require __DIR__ . '/_inicio.php';
       <div class="doc-number"><?= htmlspecialchars($proc_sc['numero']) ?></div>
       <div><span class="doc-estado est-<?= $proc_sc['estado'] ?>"><?= ucfirst($proc_sc['estado']) ?></span></div>
     </div>
+    <?php $proyDonante = $proc_sc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
   <div class="meta-section">
     <div class="meta-grid cols-4">
@@ -102,6 +103,7 @@ require __DIR__ . '/_inicio.php';
       <div class="doc-number"><?= htmlspecialchars($proc_oc['numero']) ?></div>
       <div><span class="doc-estado est-<?= $proc_oc['estado'] ?>"><?= ucfirst($proc_oc['estado']) ?></span></div>
     </div>
+    <?php $proyDonante = $proc_oc['proyecto_id'] ?: $proc_sc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
   <div class="ref-chain">
     <span class="ref-pill">📋 <?= htmlspecialchars($proc_sc['numero']) ?></span>
@@ -161,6 +163,7 @@ require __DIR__ . '/_inicio.php';
       <div class="doc-number"><?= htmlspecialchars($proc_op['numero']) ?></div>
       <div><span class="doc-estado est-<?= $proc_op['estado'] ?>"><?= ucfirst($proc_op['estado']) ?></span></div>
     </div>
+    <?php $proyDonante = $proc_op['proyecto_id'] ?: $proc_oc['proyecto_id'] ?: $proc_sc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
   <div class="ref-chain">
     <span class="ref-pill">📋 <?= htmlspecialchars($proc_sc['numero']) ?></span>

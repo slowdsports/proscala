@@ -110,7 +110,16 @@ body {
   margin-top: 2px;
 }
 
-.doc-title-block { text-align: right; flex-shrink: 0; }
+.doc-title-block { text-align: right; flex-shrink: 0; margin-left: auto; }
+/* Logo del donante del proyecto (_donante.php): extremo derecho, a la altura del de la organización */
+.donante-logo {
+  height: 52px;
+  width: auto;
+  max-width: 150px;
+  object-fit: contain;
+  flex-shrink: 0;
+  align-self: center;
+}
 .doc-type {
   font-size: 8pt;
   font-weight: 700;
