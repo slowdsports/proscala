@@ -110,49 +110,35 @@ body {
   margin-top: 2px;
 }
 
-.doc-title-block { text-align: right; flex-shrink: 0; margin-left: auto; }
-/* Logo del donante del proyecto (_donante.php): extremo derecho, centrado como el de la organización
-   y separado del título por una línea. Con logo, el título se compacta para darle el espacio. */
+/* Logo del donante del proyecto (_donante.php): extremo derecho, centrado como el de la organización.
+   Sin logo, la derecha del encabezado queda en blanco. */
 .donante-logo {
-  height: 64px;
+  height: 60px;
   width: auto;
-  max-width: 180px;
+  max-width: 200px;
   object-fit: contain;
   flex-shrink: 0;
   align-self: center;
-  padding-left: 16px;
-  border-left: 1px solid #e2e8f0;
 }
-.doc-header:has(.donante-logo) { align-items: center; }
-.doc-header:has(.donante-logo) .doc-title-block { max-width: 175px; }
-.doc-header:has(.donante-logo) .doc-type {
-  font-size: 7pt;
-  letter-spacing: .08em;
-  white-space: normal;
-  line-height: 1.3;
-  margin-bottom: 3px;
-}
-.doc-header:has(.donante-logo) .doc-number { font-size: 14pt; }
-.doc-header:has(.donante-logo) .doc-estado { margin-top: 4px; font-size: 7pt; }
+
+/* ── Identificación del documento (_identificacion.php) ──────────── */
+/* Fila meta-grid de 4 columnas bajo el encabezado: Documento · Número · Estado */
+.doc-id { background: #fff; }
 .doc-type {
-  font-size: 8pt;
+  font-size: 9.5pt;
   font-weight: 700;
-  letter-spacing: .12em;
+  letter-spacing: .06em;
   text-transform: uppercase;
   color: #1B6BA8;
-  margin-bottom: 4px;
-  white-space: nowrap;
 }
 .doc-number {
-  font-size: 17pt;
+  font-size: 12pt;
   font-weight: 800;
   color: #0D3F6A;
   letter-spacing: .02em;
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 .doc-estado {
-  margin-top: 5px;
   display: inline-block;
   padding: 2px 8px;
   border-radius: 20px;

@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.44.0 — 2026-12-02
+**Documentos impresos: tipo, número y estado en una fila propia bajo el encabezado**
+- El encabezado de todos los documentos queda con el logo y los datos de la organización a la izquierda y el logo del donante del proyecto a la derecha (en blanco si el proyecto no tiene logo o el documento no tiene proyecto).
+- El tipo de documento, el número y el estado pasan a una fila de datos debajo del encabezado: Documento · Número · Estado. Los vouchers y recibos sin estado muestran en su lugar el viaje, el concepto, el periodo o el año.
+- El diseño es el mismo con o sin logo del donante, también en el PDF que descarga el navegador.
+
 ## 1.43.1 — 2026-12-02
 **Encabezado con logo del donante más ordenado**
 - Con logo del donante, el título del documento se compacta (tipo en dos líneas, número y estado más pequeños) y queda centrado; el logo crece, se centra como el de la organización y se separa del título con una línea fina. Sin logo del donante el encabezado no cambia.

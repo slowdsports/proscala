@@ -27,15 +27,12 @@ require __DIR__ . '/_inicio.php';
   <!-- Header -->
   <div class="doc-header">
     <?php $orgContacto = false; require __DIR__ . '/_org.php'; ?>
-    <div class="doc-title-block">
-      <div class="doc-type">VOUCHER DE ALIMENTACIÓN</div>
-      <div class="doc-number" style="font-size:13pt"><?= htmlspecialchars($docNum) ?></div>
-      <div style="font-size:8pt;color:#64748b;margin-top:3px">
-        <?= fmtFecha($doc['fecha_salida']) ?> – <?= fmtFecha($doc['fecha_regreso']) ?>
-      </div>
-    </div>
     <?php $proyDonante = $doc['proyecto_id']; require __DIR__ . '/_donante.php'; ?>
   </div>
+  <?php
+  $idTipo = 'VOUCHER DE ALIMENTACIÓN'; $idNumero = $docNum;
+  $idExtra = ['Viaje', fmtFecha($doc['fecha_salida']) . ' – ' . fmtFecha($doc['fecha_regreso'])];
+  require __DIR__ . '/_identificacion.php'; ?>
 
   <!-- Meta: employee + trip info -->
   <div class="meta-section" style="background:#f0f5fc;border-color:#dbeafe">
