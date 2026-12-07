@@ -4,6 +4,7 @@
 // dentro de la página común con el diseño de todos los documentos.
 
 $s = $pdo->prepare("SELECT gv.*, " . SQL_BENEFICIARIO_GASTO . " AS emp_nombre, p.codigo AS proy_nombre,
+    e.cargo AS emp_cargo, e.departamento AS emp_departamento,
     CONCAT(a.nombre,' ',a.apellidos) AS aprobador_nombre
     FROM gastos_viaje gv " . joinBeneficiarioGasto('gv') . "
     LEFT JOIN proyectos p ON gv.proyecto_id = p.id
@@ -16,7 +17,9 @@ $s2 = $pdo->prepare("SELECT d.*, cc.codigo AS cuenta_codigo, cc.nombre AS cuenta
     LEFT JOIN cuentas_contables cc ON d.cuenta_id = cc.id
     WHERE d.viaje_id = ? ORDER BY d.id");
 $s2->execute([$id]); $detalle = $s2->fetchAll();
-$title  = $doc['tipo'] === 'compra' ? 'SOLICITUD DE ANTICIPO PARA COMPRA' : 'SOLICITUD DE ANTICIPO DE VIÁTICOS';
+// Viaje: formato del donante "Solicitud de viáticos y otros gastos de viaje"
+$gvViaje = $doc['tipo'] !== 'compra';
+$title  = $gvViaje ? 'SOLICITUD DE VIÁTICOS Y OTROS GASTOS DE VIAJE' : 'SOLICITUD DE ANTICIPO PARA COMPRA';
 $docNum = $doc['numero'];
 
 // Firmas
@@ -31,7 +34,130 @@ $gvVehiculo = !empty($doc['requiere_vehiculo']);
 require __DIR__ . '/_inicio.php';
 if ($gvVehiculo) echo '<div id="all-pages">';
 require __DIR__ . '/_pagina_inicio.php';
+
+if ($gvViaje):
+  // ══ SOLICITUD DE VIÁTICOS Y OTROS GASTOS DE VIAJE (formato del donante) ══
+  $esConsultor = !empty($doc['proveedor_id']);
+  $desglose = desgloseViaticos($pdo, $doc);   // el mismo desglose del memorándum de solicitud de viáticos
+  $fmtCorta = fn($f) => $f ? date('d/m/y', strtotime($f)) : '—';
+  $depto    = $esConsultor ? 'Consultor externo' : (trim((string)$doc['emp_departamento']) ?: '—');
+  // Firmas del formato: el empleado, Contabilidad (quien revisa) y Administrador/Coordinador (quien autoriza)
+  $fSV = [
+      ['etiqueta' => ($esConsultor ? 'Nombre y firma del consultor' : 'Nombre y firma del empleado') . ' · ' . $depto, 'emp_nombre' => $doc['emp_nombre']],
+      ['etiqueta' => 'Firma y sello · Contabilidad',              'emp_nombre' => trim((string)($fGV[1]['emp_nombre'] ?? '')) ?: ' '],
+      ['etiqueta' => 'Firma y sello · Administrador/Coordinador', 'emp_nombre' => trim((string)($fGV[2]['emp_nombre'] ?? '')) ?: ' '],
+  ];
 ?>
+
+  <div class="section-head">Datos del empleado</div>
+  <div class="meta-section">
+    <div class="meta-grid cols-3">
+      <div class="meta-item">
+        <div class="meta-label"><?= $esConsultor ? 'Proveedor / Consultor' : 'Nombre del empleado' ?></div>
+        <div class="meta-value" style="font-weight:700"><?= htmlspecialchars($doc['emp_nombre']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Cargo desempeñado</div>
+        <div class="meta-value"><?= htmlspecialchars($esConsultor ? 'Consultor' : ($doc['emp_cargo'] ?: '—')) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Unidad / Departamento</div>
+        <div class="meta-value"><?= htmlspecialchars($depto) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Categoría del empleado</div>
+        <div class="meta-value">N/A</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Memorándum de solicitud</div>
+        <div class="meta-value mono"><?= htmlspecialchars($doc['numero']) ?></div>
+      </div>
+      <?php if ($doc['proy_nombre']): ?>
+      <div class="meta-item">
+        <div class="meta-label">Proyecto</div>
+        <div class="meta-value"><?= htmlspecialchars($doc['proy_nombre']) ?></div>
+      </div>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <div class="section-head">Datos de viaje del empleado</div>
+  <div class="meta-section">
+    <div class="meta-grid cols-3">
+      <div class="meta-item meta-full">
+        <div class="meta-label">Propósito del viaje</div>
+        <div class="meta-value"><?= nl2br(htmlspecialchars($doc['proposito'] ?: '—')) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Fecha de salida (dd/mm/aa)</div>
+        <div class="meta-value mono"><?= $fmtCorta($doc['fecha_salida']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Fecha de regreso (dd/mm/aa)</div>
+        <div class="meta-value mono"><?= $fmtCorta($doc['fecha_regreso']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Días de viaje</div>
+        <div class="meta-value"><?= $desglose['dias'] ?></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="items-wrap">
+    <table class="items">
+      <thead>
+        <tr>
+          <th rowspan="2" style="vertical-align:middle">Tipo de viático</th>
+          <th rowspan="2" style="vertical-align:middle">Ciudades de ejecución de funciones</th>
+          <th rowspan="2" style="vertical-align:middle;text-align:center">Zona</th>
+          <th colspan="3" style="text-align:center;border-bottom:1px solid rgba(255,255,255,.25)">Asignación de gastos de viaje por día</th>
+        </tr>
+        <tr>
+          <th class="r">Monto de asignación diaria</th>
+          <th style="text-align:center">Días de viaje</th>
+          <th class="r">Monto de asignación total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($desglose['filas'] as [$tv, $diaria, $diasF, , $monto]): ?>
+        <tr>
+          <td><?= htmlspecialchars($tv) ?></td>
+          <td><?= htmlspecialchars($doc['destino']) ?></td>
+          <td class="c"></td><!-- zona: el sistema no la registra; se llena a mano si el reglamento la pide -->
+          <td class="r"><?= $diaria === null ? '—' : lps($diaria) ?></td>
+          <td class="c"><?= $diasF ?? '—' ?></td>
+          <td class="r"><?= lps($monto) ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" style="text-align:right;padding-right:12px">Total de viáticos y otros gastos de viaje</td>
+          <td class="r"><?= lps($desglose['total']) ?></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="amount-block" style="justify-content:space-between">
+    <div style="font-size:9pt;color:#1a1a2e;line-height:1.5">
+      Recibí de <strong><?= htmlspecialchars(mb_strtoupper($orgFull ?: $org)) ?></strong> en calidad de Viáticos y Otros Gastos de Viaje, la cantidad de:
+    </div>
+    <div class="amount-value" style="font-size:16pt;white-space:nowrap"><?= lps($doc['viaticos_anticipados']) ?></div>
+  </div>
+
+  <?php if (!$esConsultor): ?>
+  <div style="margin:4px 28px 0;padding:12px 16px;border:1.5px dashed #cbd5e1;border-radius:8px;background:#fafafa;font-size:8.5pt;line-height:1.6;color:#374151;text-align:justify">
+    <strong>Autorización especial:</strong> Por este medio autorizo al Departamento de Administración que ejecute el trámite correspondiente
+    para deducir de mi sueldo mensual el valor del presente anticipo de viáticos y otros gastos de viaje si infrinjo el Reglamento de
+    Viáticos y Otros Gastos de Viaje vigente.
+  </div>
+  <?php endif; ?>
+
+  <?= sigBlock($fSV) ?>
+
+<?php require __DIR__ . '/_pagina_fin.php';
+else: /* anticipo para compra: formato propio del sistema */ ?>
 
   <div class="meta-section">
     <div class="meta-grid cols-4">
@@ -113,7 +239,8 @@ require __DIR__ . '/_pagina_inicio.php';
 
   <?= sigBlock($fGV) ?>
 
-<?php require __DIR__ . '/_pagina_fin.php'; ?>
+<?php require __DIR__ . '/_pagina_fin.php';
+endif; /* gvViaje */ ?>
 
 <?php if ($gvVehiculo):
   // ══ SOLICITUD DE VEHÍCULO ══

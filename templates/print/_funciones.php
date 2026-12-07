@@ -33,6 +33,39 @@ function firmasProceso(PDO $pdo, string $doc, string $modulo, int $id, string $e
     return firmasFlujo($pdo, $base, $modulo, $id);
 }
 
+/**
+ * Desglose de un anticipo de viáticos (formatos del donante: memorándum y solicitud de viáticos).
+ * Alimentación por día y hospedaje por noche; las demás líneas del anticipo, cada una aparte. El
+ * sistema no guarda el tipo de cada línea: se reconoce por su descripción o su cuenta contable;
+ * la alimentación es el monto de alimentación del anticipo cuando lo tiene.
+ * Devuelve ['filas' => [[tipo, asignación diaria|null, días|null, cantidad legible, total]],
+ *           'total', 'dias', 'combustible' (alguna línea de combustible)].
+ */
+function desgloseViaticos(PDO $pdo, array $gv): array {
+    $s = $pdo->prepare("SELECT d.descripcion, d.monto, cc.nombre AS cuenta FROM gastos_viaje_detalle d
+        LEFT JOIN cuentas_contables cc ON d.cuenta_id = cc.id WHERE d.viaje_id = ? ORDER BY d.id");
+    $s->execute([$gv['id']]);
+    $dias   = max(1, diasIncluidos($gv['fecha_salida'], $gv['fecha_regreso']));
+    $noches = max(1, $dias - 1);
+    $alim = $hosp = 0.0; $otros = []; $combustible = false;
+    foreach ($s->fetchAll() as $d) {
+        $txt = mb_strtolower($d['descripcion'] . ' ' . $d['cuenta']);
+        if (preg_match('/hosped|hotel|alojam/u', $txt)) $hosp += (float)$d['monto'];
+        elseif (preg_match('/aliment|comida|desayuno|almuerzo|cena/u', $txt)) $alim += (float)$d['monto'];
+        else {
+            $otros[] = [trim((string)$d['descripcion']) ?: ($d['cuenta'] ?: 'Otros gastos'), (float)$d['monto']];
+            if (preg_match('/combustible|gasolina|di[eé]sel/u', $txt)) $combustible = true;
+        }
+    }
+    if ((float)($gv['monto_alimentacion'] ?? 0) > 0) $alim = (float)$gv['monto_alimentacion'];
+    $filas = [
+        ['Alimentación', $alim > 0 ? $alim / $dias : 0, $dias, $dias . ' día' . ($dias > 1 ? 's' : ''), $alim],
+        ['Hospedaje', $hosp > 0 ? $hosp / $noches : 0, $hosp > 0 ? $noches : null, $hosp > 0 ? $noches . ' noche' . ($noches > 1 ? 's' : '') : '—', $hosp],
+    ];
+    foreach ($otros as [$desc, $monto]) $filas[] = [$desc, null, null, '—', $monto];
+    return ['filas' => $filas, 'total' => array_sum(array_column($filas, 4)), 'dias' => $dias, 'combustible' => $combustible];
+}
+
 function sigBlock(array $fs, string $cls = 'cols-3', string $sty = ''): string {
     if (empty($fs)) return '';
     $attr = $sty ? " style=\"{$sty}\"" : '';

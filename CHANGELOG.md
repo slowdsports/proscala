@@ -11,6 +11,16 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.47.0 — 2026-12-07
+**Anticipo de viáticos con el formato del donante "Solicitud de viáticos y otros gastos de viaje"**
+- El PDF del anticipo de viáticos pasa a llamarse *Solicitud de viáticos y otros gastos de viaje*, con el encabezado y pie de los demás documentos.
+- **Datos del empleado:** nombre, cargo desempeñado, unidad / departamento, categoría del empleado (N/A), memorándum de solicitud (el número del anticipo) y proyecto. Si el beneficiario es un consultor, sale como Proveedor / Consultor.
+- **Datos de viaje del empleado:** propósito del viaje, fechas de salida y regreso (dd/mm/aa) y días de viaje.
+- **Tabla de viáticos:** tipo de viático, ciudades de ejecución de funciones (el destino), zona (en blanco, para llenarla a mano), monto de asignación diaria, días de viaje y monto de asignación total; alimentación por día, hospedaje por noche y los demás gastos del anticipo. Usa el mismo desglose que el memorándum de solicitud de viáticos.
+- "Recibí de <organización> en calidad de Viáticos y Otros Gastos de Viaje, la cantidad de:" con el monto del anticipo, y la **autorización especial** de deducción del sueldo (no sale cuando el beneficiario es un consultor).
+- Firmas del formato: nombre y firma del empleado (con su departamento), firma y sello de Contabilidad (quien revisó) y de Administrador/Coordinador (quien autorizó).
+- El anticipo para compra y la hoja de solicitud de vehículo no cambian.
+
 ## 1.46.1 — 2026-12-07
 **Memorándum sin firma al pie**
 - Los memorándums de los procesos ya no llevan la línea de firma del empleado al final: se firman arriba, junto al DE.

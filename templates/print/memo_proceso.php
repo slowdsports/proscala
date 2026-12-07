@@ -102,29 +102,10 @@ switch ($tipo) {
         }
         // ── Memorándum de solicitud de viáticos (formato del donante): cuadro de datos de la gira y
         //    tabla Tipo de viático · Asignación diaria · Cantidad · Total ──
-        $s = $pdo->prepare("SELECT d.descripcion, d.monto, cc.nombre AS cuenta FROM gastos_viaje_detalle d
-            LEFT JOIN cuentas_contables cc ON d.cuenta_id = cc.id WHERE d.viaje_id = ? ORDER BY d.id");
-        $s->execute([$id]);
-        $dias   = max(1, diasIncluidos($r['fecha_salida'], $r['fecha_regreso']));
-        $noches = max(1, $dias - 1);
-        $alim = $hosp = 0.0; $otros = []; $combustible = false;
-        foreach ($s->fetchAll() as $d) {   // el desglose del anticipo, por la descripción o la cuenta de cada línea
-            $txt = mb_strtolower($d['descripcion'] . ' ' . $d['cuenta']);
-            if (preg_match('/hosped|hotel|alojam/u', $txt)) $hosp += (float)$d['monto'];
-            elseif (preg_match('/aliment|comida|desayuno|almuerzo|cena/u', $txt)) $alim += (float)$d['monto'];
-            else {
-                $otros[] = [trim((string)$d['descripcion']) ?: ($d['cuenta'] ?: 'Otros gastos'), (float)$d['monto']];
-                if (preg_match('/combustible|gasolina|di[eé]sel/u', $txt)) $combustible = true;
-            }
-        }
-        if ((float)$r['monto_alimentacion'] > 0) $alim = (float)$r['monto_alimentacion'];
-        $filasViaticos = [
-            ['Alimentación', $alim > 0 ? $alim / $dias : 0, $dias . ' día' . ($dias > 1 ? 's' : ''), $alim],
-            ['Hospedaje', $hosp > 0 ? $hosp / $noches : 0, $hosp > 0 ? $noches . ' noche' . ($noches > 1 ? 's' : '') : '—', $hosp],
-        ];
-        foreach ($otros as [$desc, $monto]) $filasViaticos[] = [$desc, null, '—', $monto];
+        $desglose = desgloseViaticos($pdo, $r);   // _funciones.php (el mismo de la solicitud de viáticos)
+        $filasViaticos = $desglose['filas'];
         $solicita = ['viáticos de personal'];
-        if ($combustible) $solicita[] = 'orden de combustible';
+        if ($desglose['combustible']) $solicita[] = 'orden de combustible';
         if ($r['requiere_vehiculo']) $solicita[] = 'vehículo y conductor';
         $viaticos = [   // [clave del campo editable, etiqueta, valor por omisión]
             ['v_solicitados', 'Viáticos solicitados', mb_strtoupper(mb_substr($solicita[0], 0, 1)) . mb_substr(implode(', ', $solicita), 1)],
@@ -314,7 +295,7 @@ $lbl = 'font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;col
       <table class="items">
         <thead><tr><th>Tipo de viático</th><th class="r">Asignación diaria</th><th style="text-align:center">Cantidad</th><th class="r">Total</th></tr></thead>
         <tbody>
-          <?php $totV = 0; foreach ($filasViaticos as [$tv, $diaria, $cant, $monto]): $totV += $monto; ?>
+          <?php $totV = 0; foreach ($filasViaticos as [$tv, $diaria, , $cant, $monto]): $totV += $monto; ?>
           <tr>
             <td><?= htmlspecialchars($tv) ?></td>
             <td class="r"><?= $diaria === null ? '—' : lps($diaria) ?></td>
