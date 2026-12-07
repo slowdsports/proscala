@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.46.1 — 2026-12-07
+**Memorándum sin firma al pie**
+- Los memorándums de los procesos ya no llevan la línea de firma del empleado al final: se firman arriba, junto al DE.
+
 ## 1.46.0 — 2026-12-07
 **Memorándum de los procesos con el formato del donante**
 - Todos los memorándums siguen el formato de memorando que pide el donante, con el encabezado y pie de los demás documentos: "Memorándum de <documento>" con el número y la fecha del documento; PARA, DE, FECHA, ASUNTO, el saludo "Reciba un cordial y respetuoso saludo.", el contenido y "Atentamente". La fecha pasa del margen derecho al bloque PARA / DE / FECHA / ASUNTO.

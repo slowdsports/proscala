@@ -270,7 +270,6 @@ foreach ($memoDef as $k => $v) {
     $enviado = $_POST["memo_$k"] ?? null;
     $memo[$k] = is_string($enviado) && trim($enviado) !== '' ? mb_substr(str_replace("\r", '', trim($enviado)), 0, 8000) : $v;
 }
-$deLineas = explode("\n", $memo['de']);
 
 $doc    = ['proyecto_id' => $r['proyecto_id'] ?? null, 'estado' => ''];
 $title  = 'MEMORÁNDUM DE ' . mb_strtoupper($docTipo);
@@ -340,7 +339,7 @@ $lbl = 'font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;col
     <p class="letter-close" style="margin-top:20px">Atentamente,</p>
   </div>
 
-  <?= sigBlock([['etiqueta' => trim($deLineas[1] ?? '') ?: 'Remitente', 'emp_nombre' => trim($deLineas[0])]], 'cols-1') ?>
+  <!-- Sin firma al pie: el memorándum se firma arriba, junto al DE -->
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>
 <script>
@@ -358,12 +357,6 @@ document.getElementById('memo-form').addEventListener('submit', function () {
     input.type = 'hidden'; input.name = 'memo_' + campo; input.value = texto.trim();
     form.appendChild(input);
   });
-});
-// La firma sigue al DE editado: primera línea el nombre, segunda el cargo
-document.querySelector('[data-campo="de"]').addEventListener('input', function () {
-  var l = this.innerText.split('\n').map(function (s) { return s.trim(); });
-  document.querySelector('.signatures .sig-name').textContent = l[0] || 'Remitente';
-  document.querySelector('.signatures .sig-role').textContent = l[1] || 'Remitente';
 });
 </script>
 <?php require __DIR__ . '/_fin.php';
