@@ -397,6 +397,9 @@ include __DIR__ . '/includes/header.php';
         <a href="<?= BASE_URL ?>print.php?tipo=pl&id=<?= $periodo['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger">
           <i class="fas fa-file-pdf"></i> PDF
         </a>
+        <a href="<?= BASE_URL ?>print.php?tipo=pl&id=<?= $periodo['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)">
+          <i class="fas fa-envelope-open-text"></i> Memorándum
+        </a>
         <a href="<?= BASE_URL ?>print.php?tipo=plp&id=<?= $periodo['id'] ?>" target="_blank" class="btn btn-sm btn-outline-secondary">
           <i class="fas fa-diagram-project"></i> Por Proyecto
         </a>

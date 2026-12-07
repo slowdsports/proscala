@@ -216,6 +216,7 @@ $cadModulo = 'compras_pago.php'; $cadId = $op['id']; include __DIR__ . '/include
       <?php endif; ?>
       <?= botonEditar($pdo, 'compras_pago.php', (int)$op['id'], '?action=editar&id=' . $op['id']) ?>
       <a href="<?= BASE_URL ?>print.php?tipo=op&id=<?= $op['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=op&id=<?= $op['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
       <?php if ($traza['sc']): ?>
       <a href="<?= BASE_URL ?>print.php?tipo=proceso&id=<?= $traza['sc']['id'] ?>" target="_blank" class="btn btn-sm btn-outline-dark"><i class="fas fa-layer-group"></i> Proceso Completo</a>
       <?php endif; ?>

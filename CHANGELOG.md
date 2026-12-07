@@ -11,6 +11,13 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.45.0 — 2026-12-07
+**Memorándum de cada proceso**
+- Solicitud de compra, cotizaciones, orden de compra, orden de pago, anticipo, solicitud y liquidación de gastos, vacaciones, permisos, planillas (sueldos, asignación, beneficios) y liquidación de personal tienen un botón **Memorándum** junto al PDF.
+- El memorándum lleva el mismo encabezado y pie que los demás documentos, con el número del documento y su tipo como referencia. PARA (quien autoriza), DE (quien lo elaboró o solicitó), ASUNTO y el texto se arman con los datos del documento: montos, fechas, proyecto, proveedor, beneficiario…
+- Antes de imprimir se puede hacer clic sobre la fecha, PARA, DE, ASUNTO o el texto y cambiarlos; "Descargar PDF" y la impresión del navegador llevan el texto editado. La firma es la de quien envía el memorándum (DE).
+- Formatos de muestra: memorándum de solicitud de compra, de anticipo de viáticos y de vacaciones.
+
 ## 1.44.0 — 2026-12-02
 **Documentos impresos: tipo, número y estado en una fila propia bajo el encabezado**
 - El encabezado de todos los documentos queda con el logo y los datos de la organización a la izquierda y el logo del donante del proyecto a la derecha (en blanco si el proyecto no tiene logo o el documento no tiene proyecto).

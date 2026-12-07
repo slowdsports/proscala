@@ -8,6 +8,7 @@
 //   _pagina_inicio.php  página común de los documentos de una página (con _pagina_fin.php)
 //   _fin.php            hora de generación y descarga en PDF desde el navegador
 //   _funciones.php      firmas y distribución por proyecto
+// memo_proceso.php (?memo=1) es el memorándum editable de cada proceso, con el mismo encabezado y pie.
 // pdf_download.php incluye este archivo para generar el PDF en el servidor.
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/auth.php';
@@ -19,8 +20,13 @@ $id   = (int)($_GET['id'] ?? 0);
 if (!$id || !isset(DOCUMENTOS_MODULO[$tipo])) { http_response_code(400); die('Parámetros inválidos.'); }
 if (!puedeImprimirDocumento($pdo, $tipo, $id)) { http_response_code(403); die('No tiene permiso para ver este documento.'); }
 
-// Plantilla de cada tipo (las constancias comparten una)
+// Plantilla de cada tipo (las constancias comparten una). Con &memo=1, el memorándum que remite el
+// documento principal de cada proceso (PROCESOS: sc, gv, sg, vac, per, co, oc, op, pl, pa, pb, liq)
 $plantilla = in_array($tipo, ['trabajo', 'salario', 'referencia', 'tiempo'], true) ? 'constancia' : $tipo;
+if (($_GET['memo'] ?? '') === '1') {
+    if (!in_array($tipo, array_filter(array_map(fn($p) => $p['docs'][0] ?? null, PROCESOS)), true)) { http_response_code(400); die('Este documento no tiene memorándum.'); }
+    $plantilla = 'memo_proceso';
+}
 
 $config  = getAllConfig($pdo);
 $org     = $config['nombre_organizacion'] ?? 'Proscala';

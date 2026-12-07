@@ -209,6 +209,7 @@ $cadModulo = 'gastos_solicitud.php'; $cadId = $sg['id']; include __DIR__ . '/inc
       </a>
       <?php endif; ?>
       <a href="<?= BASE_URL ?>print.php?tipo=sg&id=<?= $sg['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=sg&id=<?= $sg['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
       <?php if ($esReporteViaje): ?>
       <a href="<?= BASE_URL ?>print.php?tipo=rv&id=<?= $sg['id'] ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-route"></i> Reporte de viaje</a>
       <?php endif; ?>

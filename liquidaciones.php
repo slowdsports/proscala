@@ -329,6 +329,7 @@ include __DIR__ . '/includes/header.php';
       <?php endif; ?>
       <a href="<?= BASE_URL ?>print.php?tipo=liq&id=<?= $id ?>" target="_blank"
          class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=liq&id=<?= $id ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
     </div>
   </div>
   <div class="card-body">

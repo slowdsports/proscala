@@ -180,6 +180,7 @@ $cadModulo = 'compras_orden.php'; $cadId = $oc['id']; include __DIR__ . '/includ
       <?php endif; ?>
       <?= botonEditar($pdo, 'compras_orden.php', (int)$oc['id'], '?action=editar&id=' . $oc['id']) ?>
       <a href="<?= BASE_URL ?>print.php?tipo=oc&id=<?= $oc['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=oc&id=<?= $oc['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
       <?php if ($oc['solicitud_id']): ?>
       <a href="<?= BASE_URL ?>print.php?tipo=proceso&id=<?= $oc['solicitud_id'] ?>" target="_blank" class="btn btn-sm btn-outline-dark"><i class="fas fa-layer-group"></i> Proceso Completo</a>
       <?php endif; ?>

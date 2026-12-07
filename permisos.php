@@ -199,6 +199,7 @@ include __DIR__ . '/includes/header.php';
     <div class="ms-auto d-flex gap-2">
       <?= botonEditar($pdo, 'permisos.php', (int)$id, 'js:editarPer(' . json_encode(array_intersect_key($permiso, array_flip(['id','empleado_id','tipo','fecha_inicio','fecha_fin','dias','con_goce','motivo','notas']))) . ')') ?>
       <a href="<?= BASE_URL ?>print.php?tipo=per&id=<?= $id ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=per&id=<?= $id ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
     </div>
   </div>
   <div class="card-body">

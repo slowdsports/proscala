@@ -108,6 +108,7 @@ if (!file_exists($tmpPdf) || filesize($tmpPdf) === 0) {
     @unlink($tmpHtml);
     $printUrl = BASE_URL . 'print.php?tipo=' . urlencode($tipo) . '&id=' . $id
               . (!empty($_GET['emp_id']) ? '&emp_id=' . (int)$_GET['emp_id'] : '')
+              . (($_GET['memo'] ?? '') === '1' ? '&memo=1' : '')
               . (isset($proyFiltro) && $proyFiltro !== null ? '&proyecto=' . $proyFiltro : '');
     http_response_code(500);
     header('Content-Type: text/html; charset=utf-8');
@@ -131,6 +132,7 @@ if (!empty($_GET['emp_id'])) {
 if (isset($proyFiltro) && $proyFiltro !== null) {
     $empSlug .= '-' . preg_replace('/[^\w\-]/', '_', proyectoLabel($proyMap, $proyFiltro));
 }
+if (($_GET['memo'] ?? '') === '1') $empSlug .= '-memorandum';   // memorándum del proceso (memo_proceso.php)
 $filename = "Proscala-{$docNum}{$empSlug}.pdf";
 
 // ── Enviar al navegador ───────────────────────────────────────────

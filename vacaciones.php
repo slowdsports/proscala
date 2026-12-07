@@ -195,6 +195,7 @@ include __DIR__ . '/includes/header.php';
       <?php endif; ?>
       <?= botonEditar($pdo, 'vacaciones.php', (int)$id, 'js:editarVac(' . json_encode(array_intersect_key($solicitud, array_flip(['id','empleado_id','fecha_inicio','fecha_fin','dias','tipo','notas']))) . ')') ?>
       <a href="<?= BASE_URL ?>print.php?tipo=vac&id=<?= $id ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=vac&id=<?= $id ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
     </div>
   </div>
   <div class="card-body">

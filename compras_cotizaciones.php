@@ -204,6 +204,7 @@ $flujoModulo = 'compras_cotizaciones.php'; $flujoId = $co['id']; include __DIR__
       <?php endif; ?>
       <?= botonEditar($pdo, 'compras_cotizaciones.php', (int)$co['id'], '?action=editar&id=' . $co['id']) ?>
       <a href="<?= BASE_URL ?>print.php?tipo=co&id=<?= $co['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF Resumen</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=co&id=<?= $co['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
     </div>
   </div>
   <div class="card-body" style="font-size:.85rem;">

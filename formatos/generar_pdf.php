@@ -44,6 +44,7 @@ if (($argv[1] ?? '') === '--html') {
     $tipo = $_GET['tipo'];
     $id   = (int)$_GET['id'];
     $plantilla = in_array($tipo, ['trabajo', 'salario', 'referencia', 'tiempo'], true) ? 'constancia' : $tipo;
+    if (($_GET['memo'] ?? '') === '1') $plantilla = 'memo_proceso';
     $config  = getAllConfig($pdo);
     $org     = $config['nombre_organizacion'] ?? 'Proscala';
     $orgDir  = $config['direccion'] ?? 'Tegucigalpa, Honduras';
@@ -119,6 +120,10 @@ try {
         ['29 Administración - Acta de reunión',         'acta',    $ids['acta']],
         ['30 Gastos - Acta de recepción de vehículo',   'arv',     $ids['gv_viaje']],
         ['31 Gastos - Formulario de reporte de viaje',  'rv',      $ids['sg_liq']],
+        // Memorándum de cada proceso (mismo formato para todos; el texto sale del documento)
+        ['32 Compras - Memorándum de solicitud de compra', 'sc',   $ids['sc'],       'memo=1'],
+        ['33 Gastos - Memorándum de anticipo de viáticos', 'gv',   $ids['gv_viaje'], 'memo=1'],
+        ['34 RRHH - Memorándum de vacaciones',            'vac',   $ids['vac'],      'memo=1'],
     ];
 
     $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'proscala_formatos_' . uniqid();
@@ -131,6 +136,7 @@ try {
         echo "  $nombre... ";
         $html = shell_exec("$php " . escapeshellarg(__FILE__) . " --html $tipo $id " . escapeshellarg($consulta) . " {$ids['usuario_impresion']}");
         if (!$html || !str_contains($html, '</html>')) { echo "ERROR al imprimir:\n" . trim((string)$html) . "\n"; $fallas++; continue; }
+        if ($consulta !== '') $id .= '-' . substr(md5($consulta), 0, 6);   // el mismo documento con otros parámetros (memo=1…): otro archivo y perfil
         $archivoHtml = "$tmp/$tipo-$id.html";
         file_put_contents($archivoHtml, $html);
         $pdf = "$SALIDA/$nombre.pdf";

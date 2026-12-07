@@ -132,6 +132,7 @@ $cadModulo = 'compras_solicitud.php'; $cadId = $sc['id']; include __DIR__ . '/in
       <?php endif; ?>
       <?= botonEditar($pdo, 'compras_solicitud.php', (int)$sc['id'], '?action=editar&id=' . $sc['id']) ?>
       <a href="<?= BASE_URL ?>print.php?tipo=sc&id=<?= $sc['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
+      <a href="<?= BASE_URL ?>print.php?tipo=sc&id=<?= $sc['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
       <a href="<?= BASE_URL ?>print.php?tipo=proceso&id=<?= $sc['id'] ?>" target="_blank" class="btn btn-sm btn-outline-dark"><i class="fas fa-layer-group"></i> Proceso Completo</a>
     </div>
   </div>

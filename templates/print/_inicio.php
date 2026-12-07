@@ -20,7 +20,7 @@ body {
 }
 
 /* ── Page layout ─────────────────────────────────────────────────── */
-<?php $isLandscape = in_array($tipo, ['pl','pb','plp']); ?>
+<?php $isLandscape = in_array($tipo, ['pl','pb','plp']) && empty($esMemoProceso); /* el memorándum de una planilla es vertical */ ?>
 .page {
   width: <?= $isLandscape ? '297mm' : '210mm' ?>;
   min-height: <?= $isLandscape ? '210mm' : '297mm' ?>;
@@ -390,6 +390,14 @@ table.items tfoot tr:last-child td {
 .letter-p .highlight { font-weight: 700; color: #0D3F6A; }
 .letter-close { margin-top: 16px; font-size: 9.5pt; color: #374151; }
 .signatures.cols-1 { grid-template-columns: 1fr; max-width: 260px; margin-left: auto; margin-right: auto; }
+
+/* ── Memorándum de un proceso (memo_proceso.php): texto editable en pantalla ── */
+.memo-aviso { margin: 10px 42px 0; padding: 6px 12px; font-size: 8pt; color: #856404; background: #fff3cd; border-radius: 6px; }
+@media screen {
+  .memo-edit { outline: 1px dashed transparent; outline-offset: 3px; border-radius: 3px; transition: outline-color .15s, background .15s; }
+  .memo-edit:hover { outline-color: #93c5fd; }
+  .memo-edit:focus { outline: 1px dashed #1B6BA8; background: #f8fbff; }
+}
 </style>
 </head>
 <body><!--email_off--><?php /* Cloudflare: no ofuscar los correos (cdn-cgi/l/email-protection) */ ?>
@@ -397,7 +405,16 @@ table.items tfoot tr:last-child td {
 <!-- Screen-only toolbar -->
 <div class="print-toolbar no-print" id="toolbar">
   <button class="btn-print secondary" onclick="window.close()">✕ Cerrar</button>
-  <?php if (in_array($tipo, ['plv','pav','pbv']) && isset($_GET['emp_id'])): ?>
+  <?php if (!empty($esMemoProceso)): ?>
+  <!-- Memorándum de un proceso: el PDF lleva el texto editado en pantalla (memo_proceso.php llena los campos) -->
+  <form id="memo-form" method="post" action="<?= BASE_URL ?>pdf_download.php?tipo=<?= urlencode($tipo) ?>&id=<?= $id ?>&memo=1" style="margin:0">
+    <?php foreach (['fecha', 'para', 'de', 'asunto', 'cuerpo'] as $campoMemo): ?><input type="hidden" name="memo_<?= $campoMemo ?>"><?php endforeach; ?>
+    <button type="submit" class="btn-print primary" id="btn-download">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+      Descargar PDF
+    </button>
+  </form>
+  <?php elseif (in_array($tipo, ['plv','pav','pbv']) && isset($_GET['emp_id'])): ?>
   <a class="btn-print primary" id="btn-download"
      href="<?= BASE_URL ?>pdf_download.php?tipo=<?= urlencode($tipo) ?>&id=<?= $id ?>&emp_id=<?= (int)$_GET['emp_id'] ?>">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
