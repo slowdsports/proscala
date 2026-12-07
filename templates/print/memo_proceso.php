@@ -1,8 +1,11 @@
 <?php
 // ── Memorándum de un proceso ────────────────────────────────────
 // print.php?tipo=<documento principal del proceso>&id=N&memo=1 (ver MEMO_PROCESO en print.php).
-// Memorándum que remite el documento: PARA (quien autoriza), DE (quien lo elaboró o solicitó),
-// ASUNTO y cuerpo armados con los datos del documento. En pantalla se editan antes de imprimir;
+// Memorándum que remite el documento, con la estructura del formato del donante (Memorando de
+// solicitud de viáticos): PARA (quien autoriza), DE (quien lo elaboró o solicitó), FECHA, ASUNTO, saludo,
+// el contenido y "Atentamente". El anticipo de viáticos lleva el cuadro de la gira (salida, destino,
+// fechas, proyecto, motivo) y la tabla Tipo de viático · Asignación diaria · Cantidad · Total; los
+// demás procesos, párrafos con los datos del documento. En pantalla todo se edita antes de imprimir;
 // "Descargar PDF" envía el texto editado (POST memo_*) a pdf_download.php, que vuelve a este archivo.
 
 $TIPOS_PER_MEMO = ['enfermedad' => 'enfermedad / incapacidad', 'personal' => 'personal', 'maternidad' => 'maternidad',
@@ -16,8 +19,9 @@ $fila = function (string $sql) use ($pdo, $id) { $s = $pdo->prepare($sql); $s->e
 $proy = fn($r) => !empty($r['proy_codigo']) ? ', con cargo al proyecto ' . $r['proy_codigo'] . (!empty($r['proy_nombre']) ? ' (' . $r['proy_nombre'] . ')' : '') : '';
 $rango = fn($a, $b) => 'del ' . fmtFecha($a) . ' al ' . fmtFecha($b);
 
-// Por documento: $m = [tipo legible, número, fecha, proyecto_id, solicitante (DE), cuerpo (párrafos)]
-$m = null;
+// Por documento: $m = [tipo legible, fila del documento, fecha del documento, cuerpo (párrafos)].
+// El anticipo de viáticos llena además $viaticos (cuadro de datos) y $filasViaticos (tabla de montos).
+$m = $viaticos = null; $filasViaticos = [];
 switch ($tipo) {
     case 'sc':
         $r = $fila("SELECT sc.*, CONCAT(e.nombre,' ',e.apellidos) AS persona, e.cargo AS persona_cargo, p.codigo AS proy_codigo, p.nombre AS proy_nombre,
@@ -88,16 +92,51 @@ switch ($tipo) {
             p.codigo AS proy_codigo, p.nombre AS proy_nombre
             FROM gastos_viaje gv " . joinBeneficiarioGasto('gv') . " LEFT JOIN proyectos p ON gv.proyecto_id = p.id WHERE gv.id = ?");
         if (!$r) break;
-        $esCompra = $r['tipo'] === 'compra';
-        $m = [$esCompra ? 'Solicitud de Anticipo para Compra' : 'Solicitud de Anticipo de Viáticos', $r, $r['fecha_salida'], [
-            $esCompra
-                ? "Por este medio solicito un anticipo de " . lps($r['viaticos_anticipados']) . " para compra, según la solicitud N° {$r['numero']}" . $proy($r) . '.'
-                : "Por este medio solicito un anticipo de viáticos de " . lps($r['viaticos_anticipados']) . " para la comisión a {$r['destino']}, "
-                  . $rango($r['fecha_salida'], $r['fecha_regreso']) . ", según la solicitud N° {$r['numero']}" . $proy($r) . '.',
-            $r['proposito'] ? "Propósito: {$r['proposito']}" : '',
-            (!$esCompra && $r['requiere_vehiculo']) ? 'Para la comisión se requiere vehículo' . ($r['vehiculo_desde'] ? ' ' . $rango($r['vehiculo_desde'], $r['vehiculo_hasta'] ?: $r['vehiculo_desde']) : '') . '.' : '',
-            'El anticipo será liquidado con la documentación de soporte correspondiente. Agradeceré su revisión y autorización.',
-        ]];
+        if ($r['tipo'] === 'compra') {
+            $m = ['Solicitud de Anticipo para Compra', $r, $r['fecha_salida'], [
+                "Por este medio solicito un anticipo de " . lps($r['viaticos_anticipados']) . " para compra ({$r['destino']}), según la solicitud N° {$r['numero']}" . $proy($r) . '.',
+                $r['proposito'] ? "Justificación: {$r['proposito']}" : '',
+                'El anticipo será liquidado con la documentación de soporte correspondiente. Agradeceré su revisión y autorización.',
+            ]];
+            break;
+        }
+        // ── Memorándum de solicitud de viáticos (formato del donante): cuadro de datos de la gira y
+        //    tabla Tipo de viático · Asignación diaria · Cantidad · Total ──
+        $s = $pdo->prepare("SELECT d.descripcion, d.monto, cc.nombre AS cuenta FROM gastos_viaje_detalle d
+            LEFT JOIN cuentas_contables cc ON d.cuenta_id = cc.id WHERE d.viaje_id = ? ORDER BY d.id");
+        $s->execute([$id]);
+        $dias   = max(1, diasIncluidos($r['fecha_salida'], $r['fecha_regreso']));
+        $noches = max(1, $dias - 1);
+        $alim = $hosp = 0.0; $otros = []; $combustible = false;
+        foreach ($s->fetchAll() as $d) {   // el desglose del anticipo, por la descripción o la cuenta de cada línea
+            $txt = mb_strtolower($d['descripcion'] . ' ' . $d['cuenta']);
+            if (preg_match('/hosped|hotel|alojam/u', $txt)) $hosp += (float)$d['monto'];
+            elseif (preg_match('/aliment|comida|desayuno|almuerzo|cena/u', $txt)) $alim += (float)$d['monto'];
+            else {
+                $otros[] = [trim((string)$d['descripcion']) ?: ($d['cuenta'] ?: 'Otros gastos'), (float)$d['monto']];
+                if (preg_match('/combustible|gasolina|di[eé]sel/u', $txt)) $combustible = true;
+            }
+        }
+        if ((float)$r['monto_alimentacion'] > 0) $alim = (float)$r['monto_alimentacion'];
+        $filasViaticos = [
+            ['Alimentación', $alim > 0 ? $alim / $dias : 0, $dias . ' día' . ($dias > 1 ? 's' : ''), $alim],
+            ['Hospedaje', $hosp > 0 ? $hosp / $noches : 0, $hosp > 0 ? $noches . ' noche' . ($noches > 1 ? 's' : '') : '—', $hosp],
+        ];
+        foreach ($otros as [$desc, $monto]) $filasViaticos[] = [$desc, null, '—', $monto];
+        $solicita = ['viáticos de personal'];
+        if ($combustible) $solicita[] = 'orden de combustible';
+        if ($r['requiere_vehiculo']) $solicita[] = 'vehículo y conductor';
+        $viaticos = [   // [clave del campo editable, etiqueta, valor por omisión]
+            ['v_solicitados', 'Viáticos solicitados', mb_strtoupper(mb_substr($solicita[0], 0, 1)) . mb_substr(implode(', ', $solicita), 1)],
+            ['v_salida_lugar', 'Lugar de salida', implode(', ', array_slice(array_map('trim', explode(',', $orgDir ?: 'Tegucigalpa, Honduras')), -2))],   // ciudad de la organización
+            ['v_salida_fecha', 'Fecha de salida', fmtFecha($r['fecha_salida'])],
+            ['v_destino', 'Lugar de destino', $r['destino']],
+            ['v_retorno_fecha', 'Fecha de retorno', fmtFecha($r['fecha_regreso'])],
+            ['v_proyecto', 'Proyecto', $r['proy_codigo'] ? $r['proy_codigo'] . ($r['proy_nombre'] ? " — {$r['proy_nombre']}" : '') : '—'],
+            ['v_motivo', 'Motivo de gira', trim((string)$r['proposito'])
+                . ($r['requiere_vehiculo'] && $r['vehiculo_descripcion'] ? "\nVehículo: {$r['vehiculo_descripcion']}" : '')],
+        ];
+        $m = ['Solicitud de Viáticos', $r, $r['fecha_salida'], []];
         break;
 
     case 'sg':
@@ -215,13 +254,17 @@ $paraTexto = $paraNombre ? $paraNombre . (($c = $cargoDe($paraNombre)) ? "\n$c" 
 // ── Textos por omisión, o los editados en pantalla (POST desde "Descargar PDF") ──
 $mesesMemo = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 $hoy = new DateTime();
+// Estructura del formato del donante en todos los procesos: PARA / DE / FECHA / ASUNTO, saludo,
+// contenido (cuadro de datos y montos en viáticos; párrafos en los demás) y "Atentamente".
 $memoDef = [
-    'fecha'  => ($orgDir ?: 'Tegucigalpa, Honduras') . ', ' . $hoy->format('j') . ' de ' . $mesesMemo[(int)$hoy->format('n') - 1] . ' de ' . $hoy->format('Y'),
     'para'   => $paraTexto,
     'de'     => $deNombre . ($deCargo ? "\n$deCargo" : ''),
-    'asunto' => "$docTipo N° {$r['numero']}",
+    'fecha'  => $hoy->format('j') . ' de ' . $mesesMemo[(int)$hoy->format('n') - 1] . ' de ' . $hoy->format('Y'),
+    'asunto' => $viaticos ? "Solicitud de viáticos — gira a {$r['destino']}" : "$docTipo N° {$r['numero']}",
+    'saludo' => 'Reciba un cordial y respetuoso saludo.',
     'cuerpo' => implode("\n\n", array_filter($parrafos, fn($p) => trim($p) !== '')),
 ];
+foreach ($viaticos ?? [] as [$clave, , $valor]) $memoDef[$clave] = $valor;
 $memo = [];
 foreach ($memoDef as $k => $v) {
     $enviado = $_POST["memo_$k"] ?? null;
@@ -230,43 +273,69 @@ foreach ($memoDef as $k => $v) {
 $deLineas = explode("\n", $memo['de']);
 
 $doc    = ['proyecto_id' => $r['proyecto_id'] ?? null, 'estado' => ''];
-$title  = 'MEMORÁNDUM';
+$title  = 'MEMORÁNDUM DE ' . mb_strtoupper($docTipo);
 $docNum = $r['numero'];
-$idExtra = ['Referencia', $docTipo];
+$idExtra = ['Fecha del documento', fmtFecha((string)$fechaDoc)];
 $esMemoProceso = true;   // _inicio.php: barra con "Descargar PDF" que envía el texto editado
 
 require __DIR__ . '/_inicio.php';
 require __DIR__ . '/_pagina_inicio.php';
-$e = fn(string $t) => nl2br(htmlspecialchars($t));
+$e  = fn(string $t) => nl2br(htmlspecialchars($t));
+$ed = fn(string $campo, string $extra = '') => "class=\"memo-edit\" contenteditable=\"true\" data-campo=\"$campo\"$extra";
+$lbl = 'font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em';
 ?>
 
-  <div class="no-print memo-aviso">✎ Haga clic sobre la fecha, PARA, DE, ASUNTO o el texto para modificarlos antes de imprimir o descargar.</div>
+  <div class="no-print memo-aviso">✎ Haga clic sobre cualquier texto del memorándum (PARA, DE, fecha, asunto, datos…) para modificarlo antes de imprimir o descargar.</div>
 
   <div class="letter-body">
-    <div class="letter-date memo-edit" contenteditable="true" data-campo="fecha"><?= $e($memo['fecha']) ?></div>
-
-    <table style="width:100%;border-collapse:collapse;margin-bottom:18px;font-size:9.5pt">
+    <table style="width:100%;border-collapse:collapse;margin-bottom:6px;font-size:9.5pt">
+      <?php foreach (['para' => 'PARA:', 'de' => 'DE:', 'fecha' => 'FECHA:', 'asunto' => 'ASUNTO:'] as $campo => $rotulo): ?>
       <tr>
-        <td style="font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em">PARA:</td>
-        <td style="padding:4px 0;vertical-align:top" class="memo-edit" contenteditable="true" data-campo="para"><?= $e($memo['para']) ?></td>
+        <td style="<?= $lbl ?>"><?= $rotulo ?></td>
+        <td style="padding:4px 0;vertical-align:top<?= $campo === 'asunto' ? ';font-weight:700' : '' ?>" <?= $ed($campo) ?>><?= $e($memo[$campo]) ?></td>
       </tr>
-      <tr>
-        <td style="font-weight:800;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em">DE:</td>
-        <td style="padding:4px 0;vertical-align:top" class="memo-edit" contenteditable="true" data-campo="de"><?= $e($memo['de']) ?></td>
-      </tr>
-      <tr>
-        <td style="font-weight:800;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em">ASUNTO:</td>
-        <td style="padding:4px 0;vertical-align:top;font-weight:700" class="memo-edit" contenteditable="true" data-campo="asunto"><?= $e($memo['asunto']) ?></td>
-      </tr>
+      <?php endforeach; ?>
     </table>
 
     <hr class="letter-separator">
 
-    <div class="memo-edit" contenteditable="true" data-campo="cuerpo">
+    <div class="memo-saludo" <?= $ed('saludo') ?>><?= $e($memo['saludo']) ?></div>
+
+    <?php if ($viaticos): ?>
+    <div class="memo-cuadro">
+      <table class="memo-datos">
+        <?php foreach ($viaticos as [$clave, $rotulo]): ?>
+        <tr>
+          <td class="memo-lbl"><?= htmlspecialchars($rotulo) ?></td>
+          <td <?= $ed($clave) ?>><?= $e($memo[$clave]) ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </table>
+      <div class="section-head">Monto solicitado de viáticos</div>
+      <table class="items">
+        <thead><tr><th>Tipo de viático</th><th class="r">Asignación diaria</th><th style="text-align:center">Cantidad</th><th class="r">Total</th></tr></thead>
+        <tbody>
+          <?php $totV = 0; foreach ($filasViaticos as [$tv, $diaria, $cant, $monto]): $totV += $monto; ?>
+          <tr>
+            <td><?= htmlspecialchars($tv) ?></td>
+            <td class="r"><?= $diaria === null ? '—' : lps($diaria) ?></td>
+            <td class="c"><?= htmlspecialchars($cant) ?></td>
+            <td class="r"><?= lps($monto) ?></td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+        <tfoot><tr><td colspan="3" style="text-align:right;padding-right:12px">Total de viáticos solicitados</td><td class="r"><?= lps($totV) ?></td></tr></tfoot>
+      </table>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($memo['cuerpo'] !== '' || !$viaticos): ?>
+    <div <?= $ed('cuerpo') ?>>
       <?php foreach (preg_split('/\n\s*\n/', $memo['cuerpo']) as $p): if (trim($p) === '') continue; ?>
       <p class="letter-p"><?= $e(trim($p)) ?></p>
       <?php endforeach; ?>
     </div>
+    <?php endif; ?>
 
     <p class="letter-close" style="margin-top:20px">Atentamente,</p>
   </div>
@@ -275,16 +344,20 @@ $e = fn(string $t) => nl2br(htmlspecialchars($t));
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>
 <script>
-// Texto editado → campos del formulario de "Descargar PDF" (los párrafos del cuerpo, separados por una línea en blanco)
+// Texto editado → campos memo_* del formulario de "Descargar PDF" (los párrafos del cuerpo, separados por una línea en blanco)
 document.getElementById('memo-form').addEventListener('submit', function () {
+  var form = this;
+  form.querySelectorAll('input[name^="memo_"]').forEach(function (i) { i.remove(); });
   document.querySelectorAll('[data-campo]').forEach(function (el) {
     var campo = el.dataset.campo, texto;
     if (campo === 'cuerpo') {
       var ps = el.querySelectorAll('p');
       texto = ps.length ? Array.prototype.map.call(ps, function (p) { return p.innerText.trim(); }).filter(Boolean).join('\n\n') : el.innerText;
     } else texto = el.innerText;
-    this.elements['memo_' + campo].value = texto.trim();
-  }, this);
+    var input = document.createElement('input');
+    input.type = 'hidden'; input.name = 'memo_' + campo; input.value = texto.trim();
+    form.appendChild(input);
+  });
 });
 // La firma sigue al DE editado: primera línea el nombre, segunda el cargo
 document.querySelector('[data-campo="de"]').addEventListener('input', function () {

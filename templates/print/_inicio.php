@@ -392,6 +392,15 @@ table.items tfoot tr:last-child td {
 .signatures.cols-1 { grid-template-columns: 1fr; max-width: 260px; margin-left: auto; margin-right: auto; }
 
 /* ── Memorándum de un proceso (memo_proceso.php): texto editable en pantalla ── */
+.memo-saludo { font-size: 9.5pt; font-style: italic; color: #374151; margin-bottom: 14px; }
+/* Cuadro de datos y montos (memorándum de solicitud de viáticos, formato del donante) */
+.memo-cuadro { border: 1px solid #dbeafe; border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.memo-cuadro table.memo-datos { width: 100%; border-collapse: collapse; background: #f8fafc; }
+.memo-cuadro table.memo-datos td { padding: 6px 14px; font-size: 9pt; vertical-align: top; border-bottom: 1px solid #eef2f7; }
+.memo-cuadro table.memo-datos td.memo-lbl { width: 150px; text-align: right; font-size: 7pt; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: #94a3b8; padding-top: 8px; }
+.memo-cuadro .section-head { padding: 8px 14px; }
+.memo-cuadro table.items tbody td, .memo-cuadro table.items thead th, .memo-cuadro table.items tfoot td { padding-left: 14px; padding-right: 14px; }
 .memo-aviso { margin: 10px 42px 0; padding: 6px 12px; font-size: 8pt; color: #856404; background: #fff3cd; border-radius: 6px; }
 @media screen {
   .memo-edit { outline: 1px dashed transparent; outline-offset: 3px; border-radius: 3px; transition: outline-color .15s, background .15s; }
@@ -408,7 +417,6 @@ table.items tfoot tr:last-child td {
   <?php if (!empty($esMemoProceso)): ?>
   <!-- Memorándum de un proceso: el PDF lleva el texto editado en pantalla (memo_proceso.php llena los campos) -->
   <form id="memo-form" method="post" action="<?= BASE_URL ?>pdf_download.php?tipo=<?= urlencode($tipo) ?>&id=<?= $id ?>&memo=1" style="margin:0">
-    <?php foreach (['fecha', 'para', 'de', 'asunto', 'cuerpo'] as $campoMemo): ?><input type="hidden" name="memo_<?= $campoMemo ?>"><?php endforeach; ?>
     <button type="submit" class="btn-print primary" id="btn-download">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
       Descargar PDF

@@ -27,7 +27,7 @@ const dlSvg   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentCo
 // mayúsculas al usar letterRendering con letter-spacing (bug conocido
 // de html2canvas). Se resuelve escribiendo el texto ya en mayúsculas
 // (JS sí acentúa bien) y desactivando el transform solo durante la captura.
-const UPPERCASE_SELECTORS = '.doc-type, .doc-estado, .meta-label, .section-head, .amount-label, .letter-ref, .letter-to strong, .letter-p .emp-name, .obs-label';
+const UPPERCASE_SELECTORS = '.doc-type, .doc-estado, .meta-label, .section-head, .amount-label, .letter-ref, .letter-to strong, .letter-p .emp-name, .obs-label, .memo-lbl';
 function fixAccentedUppercase(root) {
   const nodes = root.querySelectorAll(UPPERCASE_SELECTORS);
   const restore = [];

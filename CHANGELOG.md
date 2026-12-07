@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.46.0 — 2026-12-07
+**Memorándum de los procesos con el formato del donante**
+- Todos los memorándums siguen el formato de memorando que pide el donante, con el encabezado y pie de los demás documentos: "Memorándum de <documento>" con el número y la fecha del documento; PARA, DE, FECHA, ASUNTO, el saludo "Reciba un cordial y respetuoso saludo.", el contenido y "Atentamente". La fecha pasa del margen derecho al bloque PARA / DE / FECHA / ASUNTO.
+- **Memorándum de solicitud de viáticos** (anticipo de viáticos): cuadro con viáticos solicitados (personal, orden de combustible, vehículo y conductor según el anticipo), lugar y fecha de salida, lugar de destino, fecha de retorno, proyecto y motivo de gira, y la tabla *Monto solicitado de viáticos*: alimentación y hospedaje con asignación diaria, días / noches y total, los demás gastos del anticipo y el total de viáticos solicitados.
+- Todo el texto del memorándum se puede editar antes de imprimir o descargar, también el saludo y los datos de la gira.
+
 ## 1.45.0 — 2026-12-07
 **Memorándum de cada proceso**
 - Solicitud de compra, cotizaciones, orden de compra, orden de pago, anticipo, solicitud y liquidación de gastos, vacaciones, permisos, planillas (sueldos, asignación, beneficios) y liquidación de personal tienen un botón **Memorándum** junto al PDF.
