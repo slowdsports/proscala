@@ -20,7 +20,7 @@ body {
 }
 
 /* ── Page layout ─────────────────────────────────────────────────── */
-<?php $isLandscape = in_array($tipo, ['pl','pb','plp']) && empty($esMemoProceso); /* el memorándum de una planilla es vertical */ ?>
+<?php $isLandscape = (in_array($tipo, ['pl','pb','plp']) && empty($esMemoProceso)) || $tipo === 'ccv'; /* el memorándum de una planilla es vertical */ ?>
 .page {
   width: <?= $isLandscape ? '297mm' : '210mm' ?>;
   min-height: <?= $isLandscape ? '210mm' : '297mm' ?>;
@@ -414,9 +414,10 @@ table.items tfoot tr:last-child td {
 <!-- Screen-only toolbar -->
 <div class="print-toolbar no-print" id="toolbar">
   <button class="btn-print secondary" onclick="window.close()">✕ Cerrar</button>
-  <?php if (!empty($esMemoProceso)): ?>
-  <!-- Memorándum de un proceso: el PDF lleva el texto editado en pantalla (memo_proceso.php llena los campos) -->
-  <form id="memo-form" method="post" action="<?= BASE_URL ?>pdf_download.php?tipo=<?= urlencode($tipo) ?>&id=<?= $id ?>&memo=1" style="margin:0">
+  <?php if (!empty($esMemoProceso) || !empty($docEditable)): ?>
+  <!-- Documento editable en pantalla (memorándum de un proceso, control de combustible): el PDF lleva
+       lo escrito; la plantilla llena los campos del formulario al enviarlo -->
+  <form id="memo-form" method="post" action="<?= BASE_URL ?>pdf_download.php?tipo=<?= urlencode($tipo) ?>&id=<?= $id ?><?= !empty($esMemoProceso) ? '&memo=1' : '' ?>" style="margin:0">
     <button type="submit" class="btn-print primary" id="btn-download">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
       Descargar PDF

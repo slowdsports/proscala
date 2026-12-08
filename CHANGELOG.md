@@ -11,6 +11,14 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.49.0 — 2026-12-07
+**Formato de control de combustible de vehículo**
+- Gastos de viaje: los anticipos de viaje tienen un botón **Control de combustible** junto al Memorándum. Abre el formato del donante, en hoja horizontal, con el encabezado y pie de los demás documentos.
+- Sale con los datos del anticipo: número de memorándum de solicitud, colaborador, número de identidad, proyecto, y dos recorridos ya escritos (la ida en la fecha de salida y el regreso en la fecha de regreso, de la ciudad de la organización al destino y de vuelta), a 15 km por litro.
+- El sistema no guarda el vehículo ni el kilometraje: la marca, placa y color, el kilometraje inicial y final, el costo del litro y las observaciones se escriben en pantalla antes de imprimir, como en el memorándum. Los kilómetros recorridos (final − inicio, o el que se escriba), los litros a reconocer (km ÷ km por litro) y el total a pagar (litros × costo del litro) se calculan solos, con sus totales; "Descargar PDF" lleva lo escrito.
+- Nota del plazo de 5 días hábiles para liquidar, y firmas Elaborado por (el colaborador, con su cargo) y Revisado por (quien revisó el anticipo).
+- Formato de muestra: control de combustible de vehículo.
+
 ## 1.48.0 — 2026-12-07
 **Liquidación de un anticipo de viaje con el formato del donante "Liquidación de viáticos y otros gastos de viaje"**
 - El PDF de la liquidación de un anticipo de viáticos (Gastos / Solicitud de gastos ligada a un anticipo de viaje) pasa a llamarse *Liquidación de viáticos y otros gastos de viaje*, con el encabezado y pie de los demás documentos.

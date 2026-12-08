@@ -166,6 +166,9 @@ include __DIR__ . '/includes/header.php';
       <?= botonEditar($pdo, 'gastos_viajes.php', (int)$gv['id'], '?action=editar&id=' . $gv['id']) ?>
       <a href="<?= BASE_URL ?>print.php?tipo=gv&id=<?= $gv['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf"></i> PDF</a>
       <a href="<?= BASE_URL ?>print.php?tipo=gv&id=<?= $gv['id'] ?>&memo=1" target="_blank" class="btn btn-sm btn-outline-secondary" title="Memorándum que remite el documento (editable antes de imprimir)"><i class="fas fa-envelope-open-text"></i> Memorándum</a>
+      <?php if ($gv['tipo'] === 'viaje'): ?>
+      <a href="<?= BASE_URL ?>print.php?tipo=ccv&id=<?= $gv['id'] ?>" target="_blank" class="btn btn-sm btn-outline-secondary" title="Formato de control de combustible del vehículo: kilometraje y valor a pagar por kilómetro recorrido (editable antes de imprimir)"><i class="fas fa-gas-pump"></i> Control de combustible</a>
+      <?php endif; ?>
       <?php if (actaVehiculoDisponible($gv)): ?>
       <a href="<?= BASE_URL ?>print.php?tipo=arv&id=<?= $gv['id'] ?>" target="_blank" class="btn btn-sm btn-outline-dark" title="Entrega del vehículo solicitado (el anticipo ya está revisado y autorizado)"><i class="fas fa-car"></i> Acta de recepción de vehículo</a>
       <?php endif; ?>

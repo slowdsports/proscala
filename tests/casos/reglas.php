@@ -693,6 +693,8 @@ prueba('Anticipo con vehículo: fechas y descripción obligatorias; el acta solo
     iguales(['gastos_viajes.php'], DOCUMENTOS_MODULO['arv'], 'módulo del acta');
     iguales(['gastos_solicitud.php'], DOCUMENTOS_MODULO['rv'], 'módulo del reporte de viaje');
     afirmar(in_array('arv', SOLICITUDES['gastos_viajes.php']['docs'], true) && in_array('rv', SOLICITUDES['gastos_solicitud.php']['docs'], true), 'docs de SOLICITUDES');
+    iguales(['gastos_viajes.php'], DOCUMENTOS_MODULO['ccv'], 'módulo del control de combustible');
+    afirmar(in_array('ccv', SOLICITUDES['gastos_viajes.php']['docs'], true), 'el control de combustible es documento del anticipo (solo sus solicitudes)');
     $gv = (string)file_get_contents(RAIZ . '/templates/print/gv.php');
     afirmar(str_contains($gv, "requiere_vehiculo") && str_contains($gv, 'SOLICITUD DE VEHÍCULO'), 'gv.php no imprime la solicitud de vehículo');
     afirmar(str_contains((string)file_get_contents(RAIZ . '/templates/print/arv.php'), 'actaVehiculoDisponible'), 'arv.php no valida que el anticipo esté autorizado');
