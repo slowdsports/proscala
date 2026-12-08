@@ -11,6 +11,11 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.58.0 — 2026-12-08
+**Memorándums: PARA al superior inmediato; OBJETIVO de la solicitud de compra**
+- El **PARA** de los memorándums de los procesos va dirigido al **superior inmediato del solicitante** según el organigrama (Roles y Permisos): la persona del puesto del que depende el suyo, con su cargo. Si ese puesto no tiene a nadie, se sube al siguiente. Sin superior en el organigrama, se mantiene el autorizador del flujo, como antes. En los documentos sin empleado solicitante (orden de compra, orden de pago, planillas), cuenta quien creó el proceso.
+- En el memorándum de la **Solicitud de Compra**, el **OBJETIVO** es la **Justificación** de la solicitud (ya no se repite al final del contenido).
+
 ## 1.57.0 — 2026-12-07
 **Recibos de planilla con todos los campos del voucher del donante**
 - Los recibos individuales de las planillas de sueldos (quincena o mensual), de asignación y de beneficios (décimo tercer y cuarto mes) tienen ahora todos los campos del formato del donante *Voucher o comprobante de pago*:

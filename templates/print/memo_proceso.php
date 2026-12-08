@@ -39,7 +39,7 @@ switch ($tipo) {
         $lineas = array_map(fn($d) => '• ' . $cant($d['cantidad']) . ($d['unidad'] ? " {$d['unidad']}" : '') . " — {$d['descripcion']}"
             . ((float)$d['precio_estimado'] > 0 ? ' (precio estimado ' . lps((float)$d['precio_estimado']) . ')' : ''), $s->fetchAll());
         $asuntoMemo   = 'Solicitud de compra';
-        $objetivoMemo = 'Especificar y justificar la solicitud de compra';
+        $objetivoMemo = trim((string)$r['justificacion']) ?: 'Especificar y justificar la solicitud de compra';   // la Justificación de la SC
         $saludoMemo   = '';
         $m = ['Solicitud de Compra', $r, $r['fecha'], [
             "Por este medio solicito la adquisición de {$r['descripcion']}" . ($lineas ? ', de acuerdo con el siguiente detalle:' : '.'),
@@ -49,7 +49,6 @@ switch ($tipo) {
                 . ($monto > 0 ? 'El monto tentativo presupuestado es de ' . lps($monto) . ' (' . mb_strtolower(montoEnLetras($monto)) . ').' : ''),
             ($r['proy_codigo'] ? "La adquisición se realizará en el marco del proyecto {$r['proy_codigo']}" . ($r['proy_nombre'] ? " ({$r['proy_nombre']})" : '')
                 : 'La adquisición se realizará') . ', de conformidad con las necesidades y actividades previstas para su ejecución.',
-            $r['justificacion'] ? "Justificación: {$r['justificacion']}" : '',
         ]];
         break;
 
@@ -258,14 +257,41 @@ $cargoDe = function (string $nombre) use ($pdo): string {
 };
 $deNombre = trim((string)($r['persona'] ?? '')) ?: trim((string)($fFlujo[0]['emp_nombre'] ?? '')) ?: $org;
 $deCargo  = trim((string)($r['persona_cargo'] ?? '')) ?: ($deNombre !== $org ? $cargoDe($deNombre) : '');
+// PARA = superior inmediato del solicitante en el organigrama (roles.depende_de): la primera persona
+// activa del puesto del que depende el suyo, subiendo si ese puesto no tiene a nadie. El puesto del
+// solicitante es el de su usuario; sin empleado solicitante (OC, OP, planillas…), el de quien creó el proceso.
+$paraTexto = '';
+$empSolicitante = (int)($r['solicitante_id'] ?? $r['empleado_id'] ?? 0);
+$rolSolicitante = null;
+if ($empSolicitante) {
+    $s = $pdo->prepare("SELECT rol FROM usuarios WHERE empleado_id = ? LIMIT 1");
+    $s->execute([$empSolicitante]);
+    $rolSolicitante = $s->fetchColumn() ?: null;
+} elseif ($moduloProc) {
+    $rolSolicitante = rolCreador($pdo, PROCESOS[$moduloProc]['tabla'], $id);
+}
+if ($rolSolicitante) {
+    $roles = roles();
+    $s = $pdo->prepare("SELECT CONCAT(e.nombre,' ',e.apellidos) AS nombre, e.cargo FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
+                        WHERE u.rol = ? AND u.activo = 1 AND e.activo = 1 AND e.id <> ? ORDER BY u.id LIMIT 1");
+    for ($p = $roles[$rolSolicitante]['depende_de'] ?? null, $n = 0; $p !== null && $n < 50; $p = $roles[$p]['depende_de'] ?? null, $n++) {
+        if (!empty($roles[$p]['solo_propios'])) continue;
+        $s->execute([$p, $empSolicitante]);
+        if ($sup = $s->fetch()) {
+            $paraTexto = $sup['nombre'] . "\n" . (trim((string)$sup['cargo']) ?: $roles[$p]['nombre']);
+            break;
+        }
+    }
+}
+// Sin superior en el organigrama: el autorizador del flujo o, si aún no autoriza, el configurado
 $paraNombre = '';
-foreach ([$fFlujo, $fConf] as $lista) {     // el autorizador real del flujo o, si aún no autoriza, el configurado
+if ($paraTexto === '') foreach ([$fFlujo, $fConf] as $lista) {     // el autorizador real del flujo o, si aún no autoriza, el configurado
     foreach (array_reverse($lista) as $i => $f) {
         $n = trim((string)($f['emp_nombre'] ?? ''));
         if ($n !== '' && $n !== $deNombre && (int)($f['posicion'] ?? 2) > 1) { $paraNombre = $n; break 2; }
     }
 }
-$paraTexto = $paraNombre ? $paraNombre . (($c = $cargoDe($paraNombre)) ? "\n$c" : '') : 'Dirección Ejecutiva';
+if ($paraTexto === '') $paraTexto = $paraNombre ? $paraNombre . (($c = $cargoDe($paraNombre)) ? "\n$c" : '') : 'Dirección Ejecutiva';
 
 // ── Textos por omisión, o los editados en pantalla (POST desde "Descargar PDF") ──
 $mesesMemo = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
