@@ -20,7 +20,7 @@ body {
 }
 
 /* ── Page layout ─────────────────────────────────────────────────── */
-<?php $isLandscape = (in_array($tipo, ['pl','pb','plp']) && empty($esMemoProceso)) || $tipo === 'ccv'; /* el memorándum de una planilla es vertical */ ?>
+<?php $isLandscape = (in_array($tipo, ['pl','pb','plp','co']) && empty($esMemoProceso)) || $tipo === 'ccv'; /* el memorándum de una planilla es vertical */ ?>
 .page {
   width: <?= $isLandscape ? '297mm' : '210mm' ?>;
   min-height: <?= $isLandscape ? '210mm' : '297mm' ?>;

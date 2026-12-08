@@ -1,19 +1,21 @@
 <?php
-// ── Resumen de Cotizaciones (cuadro comparativo) ────────────────
-// Plantilla de impresión (print.php): la solicitud de compra de referencia, el cuadro artículo ×
-// proveedor con el precio unitario y el total de cada línea (el menor de cada artículo resaltado),
-// los totales, la recomendación (config/cotizaciones.php: proveedor único y compra por artículo),
-// el proveedor seleccionado con su justificación y las firmas. Las cotizaciones registradas con un
-// monto global (sin precios por artículo) se comparan por ese monto.
-// Firman Elaborado / Revisado / Autorizado por, del flujo de aprobación (config/aprobaciones.php).
+// ── Resumen y análisis de ofertas (formato del donante) ──────────
+// Plantilla de impresión (print.php), hoja horizontal: para qué se cotiza, la solicitud de compra y
+// la fecha; 1 el cuadro artículo × proveedor (precio unitario y total; el menor de cada artículo
+// resaltado), 2 costos obligatorios (sub-total, exento, 15 % de I.S.V., otros impuestos, descuentos)
+// y opcionales (empaque y manipulación, seguro, despacho) con el total de costos de cada proveedor,
+// 3 plazo de entrega e información de garantía, 4 observaciones (por qué se eligió el proveedor) y
+// las firmas de la comisión de compras (Elaborado / Revisado / Autorizado del flujo de aprobación).
+// El sistema no guarda impuestos, descuentos, costos opcionales ni garantía: se escriben en pantalla
+// y "Descargar PDF" envía lo escrito (POST co_*), como en el comprobante de pago. Las cotizaciones
+// registradas con un monto global (sin precios por artículo) usan ese monto como sub-total.
 require_once dirname(__DIR__, 2) . '/config/cotizaciones.php';
 
-$s = $pdo->prepare("SELECT co.*, sc.numero AS sc_numero, sc.descripcion AS sc_desc, sc.presupuesto_estimado,
-    CONCAT(sol.nombre,' ',sol.apellidos) AS sol_nombre, p.codigo AS proy_nombre, sc.proyecto_id,
+$s = $pdo->prepare("SELECT co.*, sc.numero AS sc_numero, sc.descripcion AS sc_desc, sc.proyecto_id,
+    p.codigo AS proy_codigo, p.nombre AS proy_nombre,
     CONCAT(el.nombre,' ',el.apellidos) AS elab_nombre, CONCAT(ap.nombre,' ',ap.apellidos) AS aprobador_nombre
     FROM cotizaciones co
     JOIN solicitud_compra sc ON co.solicitud_id = sc.id
-    LEFT JOIN empleados sol ON sc.solicitante_id = sol.id
     LEFT JOIN proyectos p ON sc.proyecto_id = p.id
     LEFT JOIN empleados el ON co.elaborado_por_id = el.id
     LEFT JOIN empleados ap ON co.aprobador_id = ap.id
@@ -24,17 +26,18 @@ $cot = cargarCotizacion($pdo, $id);
 $items = $cot['items'];
 $ofertas = $cot['ofertas'];
 $an = analizarCotizacion($items, $ofertas);
-$title  = 'RESUMEN DE COTIZACIONES';
+$title  = 'RESUMEN Y ANÁLISIS DE OFERTAS';
 $docNum = $doc['numero'];
+$docEditable = true;   // _inicio.php: "Descargar PDF" envía lo escrito en pantalla
 
-$porId = array_column($ofertas, null, 'id');
-$nombreOf = fn($oid) => $porId[$oid]['prov_nombre'] ?? '—';
 $sel = null;
 foreach ($ofertas as $o) if ((int)$o['proveedor_id'] === (int)$doc['proveedor_seleccionado_id']) $sel = $o;
-$totalSel = $sel ? $an['ofertas'][(int)$sel['id']]['total'] : 0;
-$recoId = $an['unico']['oferta_id'] ?? null;
 $cant = fn($q) => rtrim(rtrim(number_format((float)$q, 2), '0'), '.');
-$angosto = count($ofertas) >= 4;   // con muchos proveedores, letra más chica para que quepa
+// Columnas de proveedor: las ofertas registradas y, como el formato trae tres, en blanco hasta completar tres
+$cols = array_values($ofertas);
+while (count($cols) < 3) $cols[] = null;
+$nCols   = count($cols);
+$angosto = $nCols >= 5;   // con muchos proveedores, letra más chica para que quepa
 
 // Firmas del flujo: Elaborado / Revisado / Autorizado por (con las personas reales de cada paso).
 // "Elaborado por" sin creador registrado: quien figura en el resumen; una cotización aprobada antes
@@ -42,163 +45,180 @@ $angosto = count($ofertas) >= 4;   // con muchos proveedores, letra más chica p
 $fCO = firmasFlujo($pdo, loadFirmantes($pdo, 'co'), 'compras_cotizaciones.php', $id);
 if (trim((string)($fCO[0]['emp_nombre'] ?? '')) === '' && $doc['elab_nombre']) $fCO[0]['emp_nombre'] = $doc['elab_nombre'];
 if (trim((string)($fCO[2]['emp_nombre'] ?? '')) === '' && $doc['estado'] === 'aprobada' && $doc['aprobador_nombre']) $fCO[2]['emp_nombre'] = $doc['aprobador_nombre'];
+$fComision = [
+    ['etiqueta' => 'Administración · Persona que elaboró',                          'emp_nombre' => trim((string)($fCO[0]['emp_nombre'] ?? '')) ?: ' '],
+    ['etiqueta' => 'Miembro de la comisión de compras',                             'emp_nombre' => trim((string)($fCO[1]['emp_nombre'] ?? '')) ?: ' '],
+    ['etiqueta' => 'Dirección Ejecutiva / Coordinador · Autoriza la compra',        'emp_nombre' => trim((string)($fCO[2]['emp_nombre'] ?? '')) ?: ' '],
+];
+
+// Costos de cada proveedor: [clave, etiqueta, signo en el total (0: no suma)]
+const CO_OBLIGATORIOS = [['exento', 'Exento', 0], ['isv', '15% de I.S.V.', 1], ['otros', 'Otros impuestos', 1], ['desc', 'Descuentos si los hubiera', -1]];
+const CO_OPCIONALES   = [['empaque', 'Empaque y manipulación', 1], ['seguro', 'Costos de seguro', 1], ['despacho', 'Costos de despacho', 1]];
+
+// Valores por omisión; con POST, lo escrito en pantalla
+$def = ['obs' => trim((string)$doc['justificacion']) ?: ($sel
+    ? "Se seleccionó al proveedor {$sel['prov_nombre']} con un total de " . lps($an['ofertas'][(int)$sel['id']]['total']) . '.' : '')];
+foreach ($cols as $k => $o) {
+    foreach (array_merge(CO_OBLIGATORIOS, CO_OPCIONALES) as [$c]) $def["o{$k}_$c"] = '';
+    $def["o{$k}_plazo"]    = $o ? (string)$o['tiempo_entrega'] : '';
+    $def["o{$k}_garantia"] = '';
+}
+$v = [];
+foreach ($def as $k => $d) {
+    $p = $_POST["co_$k"] ?? null;
+    $v[$k] = is_string($p) ? mb_substr(str_replace("\r", '', trim($p)), 0, 1000) : $d;
+}
+$num = function (string $t): float { $t = str_replace([',', ' ', 'L.', 'L'], '', $t); return is_numeric($t) ? (float)$t : 0.0; };
+$subtotal = $totalCostos = [];
+foreach ($cols as $k => $o) {
+    $subtotal[$k] = $o ? (float)$an['ofertas'][(int)$o['id']]['total'] : 0.0;
+    $t = $subtotal[$k];
+    foreach (array_merge(CO_OBLIGATORIOS, CO_OPCIONALES) as [$c, , $signo]) $t += $signo * $num($v["o{$k}_$c"]);
+    $totalCostos[$k] = $t;
+}
 
 require __DIR__ . '/_inicio.php';
+$ed = fn(string $k) => "class=\"memo-edit\" contenteditable=\"true\" data-campo=\"$k\"";
+$e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
 ?>
 <style>
-  table.cmp { width: 100%; border-collapse: collapse; font-size: <?= $angosto ? '7pt' : '8pt' ?>; }
-  table.cmp th { background: #0D3F6A; color: #fff; padding: 6px 6px; font-weight: 600; font-size: <?= $angosto ? '6.5pt' : '7pt' ?>; text-align: left; vertical-align: bottom; }
-  table.cmp th.r, table.cmp td.r { text-align: right; }
-  table.cmp td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-  table.cmp td.p { text-align: right; font-family: 'Courier New', monospace; white-space: nowrap; }
-  table.cmp td.p .l { display: block; color: #64748b; font-size: 6.5pt; }
-  table.cmp td.min { background: #dcfce7; color: #15803d; font-weight: 700; }
-  table.cmp td.na { color: #94a3b8; text-align: center; }
-  table.cmp tfoot td { font-weight: 700; color: #0D3F6A; border-top: 2px solid #1B6BA8; border-bottom: none; }
-  table.cmp tfoot tr.sub td { font-weight: 400; color: #64748b; border-top: none; font-size: 6.8pt; }
-  table.cmp th .sel { color: #86efac; }
-  .reco { margin: 12px 28px 0; display: grid; grid-template-columns: <?= $an['por_articulo'] ? '1fr 1.3fr' : '1fr' ?>; gap: 12px; }
-  .reco > div { border: 1px solid #dbeafe; border-radius: 8px; padding: 10px 12px; background: #f8fbff; }
-  .reco .t { font-size: 6.8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #1B6BA8; }
-  .reco .n { font-size: 10.5pt; font-weight: 800; color: #0D3F6A; margin-top: 2px; }
-  .reco .m { font-family: 'Courier New', monospace; font-size: 12pt; font-weight: 800; color: #0D3F6A; }
-  .reco .x { font-size: 7pt; color: #64748b; margin-top: 3px; }
-  .reco table { width: 100%; border-collapse: collapse; font-size: 7.5pt; margin-top: 5px; }
-  .reco table td { padding: 3px 0; border-bottom: 1px dashed #dbeafe; vertical-align: top; }
-  .ahorro { display: inline-block; font-size: 7pt; font-weight: 700; color: #15803d; background: #dcfce7; border-radius: 10px; padding: 1px 7px; margin-left: 4px; font-family: inherit; }
+  /* Compacto: el resumen cabe en una hoja horizontal */
+  .doc-header { padding-top:12px; padding-bottom:10px; }
+  .meta-section { padding-top:6px; padding-bottom:6px; }
+  .section-head { padding-top:5px; padding-bottom:5px; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:<?= $angosto ? '7pt' : '8pt' ?>; }
+  table.cmp th { background:#0D3F6A; color:#fff; padding:5px 6px; font-weight:600; font-size:<?= $angosto ? '6.5pt' : '7pt' ?>; text-align:center; vertical-align:middle; border:1px solid rgba(255,255,255,.18); }
+  table.cmp td { padding:2px 6px; border:1px solid #e2e8f0; vertical-align:top; line-height:1.35; }
+  table.cmp th { padding-top:3px; padding-bottom:3px; }
+  table.cmp .r { text-align:right; }
+  table.cmp .c { text-align:center; }
+  table.cmp td.p { text-align:right; font-family:'Courier New', monospace; white-space:nowrap; }
+  table.cmp td.min { background:#dcfce7; color:#15803d; font-weight:700; }
+  table.cmp td.na { color:#94a3b8; text-align:center; }
+  table.cmp th .sel { color:#86efac; }
+  table.cmp td.secn { text-align:center; vertical-align:middle; background:#f0f5fc; }
+  table.cmp td.grp, table.cmp div.grp { background:#f0f5fc; color:#0D3F6A; font-size:6.8pt; font-weight:800; letter-spacing:.08em; text-transform:uppercase; vertical-align:middle; text-align:center; }
+  table.cmp div.grp { background:none; text-align:left; }
+  table.cmp td.lbl { text-align:right; font-weight:600; color:#374151; white-space:nowrap; }
+  table.cmp tr.sub td { font-weight:700; color:#0D3F6A; border-top:2px solid #1B6BA8; }
+  table.cmp tr.total td { background:#0D3F6A; color:#fff; font-weight:800; }
+  table.cmp .memo-edit { display:inline-block; min-width:56px; text-align:right; }
+  table.cmp td.txt .memo-edit { display:block; min-width:0; text-align:left; font-family:inherit; white-space:normal; }
+  .sc-num { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; margin-right:7px; border-radius:50%;
+    background:#0D3F6A; color:#fff; font-size:6.8pt; font-weight:800; letter-spacing:0; }
+  .doc-footer { margin-top:6px; }
+  .co-comision .nota { font-size:6.8pt; font-weight:400; letter-spacing:0; text-transform:none; }
+  .co-comision { display:flex; justify-content:space-between; gap:12px; margin:6px 28px 0; font-size:7pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#64748b; }
+  .signatures { margin-top:4px; }
+  .sig-line { margin-top:30px; }
 </style>
 <?php require __DIR__ . '/_pagina_inicio.php'; ?>
 
-  <div class="ref-chain">
-    <span class="ref-pill">📋 <?= htmlspecialchars($doc['sc_numero']) ?></span>
-    <span class="ref-arrow">→</span>
-    <span class="ref-pill ref-current">📑 <?= htmlspecialchars($doc['numero']) ?></span>
-  </div>
+  <div class="no-print memo-aviso">✎ Puede escribir los impuestos, descuentos, costos opcionales, plazo de entrega, garantía y observaciones de cada proveedor antes de imprimir o descargar. El total de costos se suma solo (el monto exento es informativo y no se suma).</div>
 
   <div class="meta-section">
     <div class="meta-grid cols-4">
+      <div class="meta-item" style="grid-column:span 2"><div class="meta-label">Para qué se está cotizando</div><div class="meta-value"><?= htmlspecialchars($doc['sc_desc']) ?>
+        <?php if ($doc['proy_codigo']): ?><span style="font-weight:400;color:#64748b"> · Proyecto <?= htmlspecialchars($doc['proy_codigo'] . ($doc['proy_nombre'] ? ' — ' . $doc['proy_nombre'] : '')) ?></span><?php endif; ?></div></div>
+      <div class="meta-item"><div class="meta-label">Solicitud de compra No.</div><div class="meta-value mono"><?= htmlspecialchars($doc['sc_numero']) ?></div></div>
       <div class="meta-item"><div class="meta-label">Fecha</div><div class="meta-value"><?= fmtFecha($doc['fecha']) ?></div></div>
-      <div class="meta-item"><div class="meta-label">Solicitud de Compra</div><div class="meta-value mono"><?= htmlspecialchars($doc['sc_numero']) ?></div></div>
-      <div class="meta-item"><div class="meta-label">Solicitante</div><div class="meta-value"><?= htmlspecialchars($doc['sol_nombre'] ?? '—') ?></div></div>
-      <div class="meta-item"><div class="meta-label">Proyecto</div><div class="meta-value"><?= htmlspecialchars($doc['proy_nombre'] ?? 'General') ?></div></div>
-      <div class="meta-item meta-full"><div class="meta-label">Descripción de la compra</div><div class="meta-value"><?= htmlspecialchars($doc['sc_desc']) ?></div></div>
     </div>
   </div>
 
-  <div class="section-head">Cuadro Comparativo<?= $an['con_detalle'] ? ' · ' . count($items) . ' artículo(s)' : '' ?> · <?= count($ofertas) ?> proveedor<?= count($ofertas) === 1 ? '' : 'es' ?></div>
-  <div class="items-wrap">
-    <?php if ($an['con_detalle']): ?>
-    <table class="cmp">
+  <div class="items-wrap" style="margin-top:10px">
+    <table class="cmp" id="co-tabla">
       <thead>
         <tr>
-          <th style="width:2em">#</th><th>Artículo</th><th class="r" style="width:3.5em">Cant.</th>
-          <?php foreach ($ofertas as $o): ?>
-          <th class="r"><?= htmlspecialchars($o['prov_nombre']) ?><?= $sel && (int)$o['id'] === (int)$sel['id'] ? ' <span class="sel">✔</span>' : '' ?>
-            <?php if ($o['num_cotizacion']): ?><div style="font-weight:400;opacity:.8">Cot. <?= htmlspecialchars($o['num_cotizacion']) ?></div><?php endif; ?></th>
+          <th rowspan="2" style="width:2.4em">No.</th>
+          <th rowspan="2">Descripción del bien / servicio</th>
+          <th rowspan="2" style="width:6.5em">Unidad de medida</th>
+          <th rowspan="2" style="width:6em">Cantidad requerida</th>
+          <?php foreach ($cols as $k => $o): ?>
+          <th colspan="2"><?= $o ? htmlspecialchars($o['prov_nombre']) : 'Proveedor ' . ($k + 1) ?><?= $o && $sel && (int)$o['id'] === (int)$sel['id'] ? ' <span class="sel">✔</span>' : '' ?>
+            <?php if ($o && $o['num_cotizacion']): ?><div style="font-weight:400;opacity:.8">Cot. <?= htmlspecialchars($o['num_cotizacion']) ?></div><?php endif; ?></th>
           <?php endforeach; ?>
+        </tr>
+        <tr>
+          <?php foreach ($cols as $o): ?><th style="width:<?= $angosto ? 6 : 7 ?>em">Precio unit.</th><th style="width:<?= $angosto ? 6.5 : 7.5 ?>em">Precio total</th><?php endforeach; ?>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($items as $i => $it): $iid = (int)$it['id']; $min = $an['minimos'][$iid] ?? null; ?>
         <tr>
-          <td><?= $i + 1 ?></td>
-          <td><?= htmlspecialchars($it['descripcion']) ?><?= $it['unidad'] ? ' <span style="color:#64748b">(' . htmlspecialchars($it['unidad']) . ')</span>' : '' ?></td>
-          <td class="r"><?= $cant($it['cantidad']) ?></td>
-          <?php foreach ($ofertas as $o): $p = $o['precios'][$iid] ?? null; ?>
-            <?php if ($p === null): ?><td class="na" title="No lo cotizó">—</td>
-            <?php else: ?><td class="p<?= $min && in_array((int)$o['id'], $min['ofertas'], true) ? ' min' : '' ?>"><?= lps($p) ?><span class="l"><?= lps($p * (float)$it['cantidad']) ?></span></td><?php endif; ?>
+          <td class="c"><?= $i + 1 ?></td>
+          <td><?= htmlspecialchars($it['descripcion']) ?></td>
+          <td class="c"><?= htmlspecialchars($it['unidad'] ?? '') ?></td>
+          <td class="c"><?= $cant($it['cantidad']) ?></td>
+          <?php foreach ($cols as $o):
+            $p = $o && $an['con_detalle'] ? ($o['precios'][$iid] ?? null) : null;
+            $esMin = $p !== null && $min && in_array((int)$o['id'], $min['ofertas'], true); ?>
+            <?php if ($p === null): ?><td class="na"><?= $o && $an['con_detalle'] ? '—' : '' ?></td><td class="na"><?= $o && $an['con_detalle'] ? '—' : '' ?></td>
+            <?php else: ?><td class="p<?= $esMin ? ' min' : '' ?>"><?= lps($p) ?></td><td class="p<?= $esMin ? ' min' : '' ?>"><?= lps($p * (float)$it['cantidad']) ?></td><?php endif; ?>
           <?php endforeach; ?>
         </tr>
         <?php endforeach; ?>
-      </tbody>
-      <tfoot>
-        <tr><td colspan="3" style="text-align:right">TOTAL OFERTADO</td>
-          <?php foreach ($ofertas as $o): ?><td class="p"><?= lps($an['ofertas'][(int)$o['id']]['total']) ?></td><?php endforeach; ?></tr>
-        <tr class="sub"><td colspan="3" style="text-align:right">Artículos cotizados</td>
-          <?php foreach ($ofertas as $o): $c = $an['ofertas'][(int)$o['id']]['cubre']; ?><td class="r"<?= $c < count($items) ? ' style="color:#b45309"' : '' ?>><?= $c ?> de <?= count($items) ?></td><?php endforeach; ?></tr>
-        <tr class="sub"><td colspan="3" style="text-align:right">Condiciones de pago</td>
-          <?php foreach ($ofertas as $o): ?><td class="r"><?= htmlspecialchars($o['condiciones'] ?: '—') ?></td><?php endforeach; ?></tr>
-        <tr class="sub"><td colspan="3" style="text-align:right">Tiempo de entrega</td>
-          <?php foreach ($ofertas as $o): ?><td class="r"><?= htmlspecialchars($o['tiempo_entrega'] ?: '—') ?></td><?php endforeach; ?></tr>
-      </tfoot>
-    </table>
-    <div style="padding:4px 28px 0;font-size:6.8pt;color:#64748b">Precio unitario y, debajo, total de la línea. En verde, el menor precio de cada artículo. «—»: no lo cotizó.</div>
-    <?php else: ?>
-    <table class="cmp">
-      <thead><tr><th style="width:2em">#</th><th>Proveedor</th><th>No. Cotización</th><th>Fecha</th><th>Condiciones de Pago</th><th>T. Entrega</th><th class="r">Total Ofertado</th></tr></thead>
-      <tbody>
-        <?php $i = 1; foreach ($ofertas as $o): $t = $an['ofertas'][(int)$o['id']]['total']; ?>
-        <tr<?= $sel && (int)$o['id'] === (int)$sel['id'] ? ' style="background:#ecfdf5"' : '' ?>>
-          <td><?= $i++ ?></td>
-          <td><strong><?= htmlspecialchars($o['prov_nombre']) ?></strong><?= $sel && (int)$o['id'] === (int)$sel['id'] ? ' <span style="color:#15803d;font-weight:700">✔</span>' : '' ?></td>
-          <td><?= htmlspecialchars($o['num_cotizacion'] ?: '—') ?></td>
-          <td><?= fmtFecha((string)($o['fecha_cotizacion'] ?? '')) ?></td>
-          <td><?= htmlspecialchars($o['condiciones'] ?: '—') ?></td>
-          <td><?= htmlspecialchars($o['tiempo_entrega'] ?: '—') ?></td>
-          <td class="p<?= (int)$o['id'] === $recoId ? ' min' : '' ?>"><?= lps($t) ?></td>
-        </tr>
+        <?php if (!$items): ?><tr><td colspan="<?= 4 + 2 * $nCols ?>" class="na" style="padding:10px">Sin artículos registrados.</td></tr><?php endif; ?>
+
+        <?php // 2: costos obligatorios (con el sub-total) y opcionales; el número y el grupo en las columnas de la izquierda, como en el formato
+        $nOblig = 1 + count(CO_OBLIGATORIOS); $nOpc = count(CO_OPCIONALES); ?>
+        <tr class="sub"><td rowspan="<?= $nOblig + $nOpc ?>" class="secn"><span class="sc-num">2</span></td><td rowspan="<?= $nOblig ?>" class="grp">Costos obligatorios</td>
+          <td colspan="2" class="lbl">Sub-total<?= !$an['con_detalle'] && $ofertas ? ' (monto global)' : '' ?></td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="p"><?= $o ? lps($subtotal[$k]) : '' ?></td><?php endforeach; ?></tr>
+        <?php foreach (CO_OBLIGATORIOS as [$c, $lbl]): ?>
+        <tr><td colspan="2" class="lbl"><?= $lbl ?></td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="p">L. <span <?= $ed("o{$k}_$c") ?>><?= $e("o{$k}_$c") ?></span></td><?php endforeach; ?></tr>
         <?php endforeach; ?>
-        <?php if (!$ofertas): ?><tr><td colspan="7" class="na" style="padding:14px">No hay ofertas registradas.</td></tr><?php endif; ?>
+        <?php foreach (CO_OPCIONALES as $j => [$c, $lbl]): ?>
+        <tr><?php if ($j === 0): ?><td rowspan="<?= $nOpc ?>" class="grp">Costos opcionales</td><?php endif; ?><td colspan="2" class="lbl"><?= $lbl ?></td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="p">L. <span <?= $ed("o{$k}_$c") ?>><?= $e("o{$k}_$c") ?></span></td><?php endforeach; ?></tr>
+        <?php endforeach; ?>
+        <tr class="total"><td colspan="4" class="r">TOTAL DE COSTOS</td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="p" id="co-total-<?= $k ?>"><?= $o || $totalCostos[$k] != 0 ? lps($totalCostos[$k]) : '' ?></td><?php endforeach; ?></tr>
+
+        <tr><td rowspan="2" class="secn"><span class="sc-num">3</span></td><td rowspan="2" class="grp">Entrega y garantía</td>
+          <td colspan="2" class="lbl">Plazo de entrega</td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="txt"><div <?= $ed("o{$k}_plazo") ?>><?= $e("o{$k}_plazo") ?></div></td><?php endforeach; ?></tr>
+        <tr><td colspan="2" class="lbl">Información de garantía (si aplica)</td>
+          <?php foreach ($cols as $k => $o): ?><td colspan="2" class="txt"><div <?= $ed("o{$k}_garantia") ?>><?= $e("o{$k}_garantia") ?></div></td><?php endforeach; ?></tr>
+
+        <tr><td class="secn"><span class="sc-num">4</span></td>
+          <td colspan="<?= 3 + 2 * $nCols ?>" class="txt"><div class="grp" style="padding:1px 0 2px">Observaciones · por qué se eligió el proveedor seleccionado</div><div <?= $ed('obs') ?>><?= $e('obs') ?></div></td></tr>
       </tbody>
     </table>
-    <div style="padding:4px 28px 0;font-size:6.8pt;color:#64748b">Cotización registrada con montos globales (sin precio por artículo).</div>
-    <?php endif; ?>
   </div>
 
-  <?php if ($an['unico']): $u = $an['unico']; $pa = $an['por_articulo']; ?>
-  <div class="section-head" style="margin-top:12px">Recomendación del sistema</div>
-  <div class="reco">
-    <div>
-      <div class="t">Un solo proveedor</div>
-      <div class="n"><?= htmlspecialchars($nombreOf($u['oferta_id'])) ?></div>
-      <div class="m"><?= lps($u['total']) ?></div>
-      <div class="x"><?= $u['completo'] ? ($an['con_detalle'] ? 'La oferta más baja entre los que cotizaron todos los artículos.' : 'La oferta más baja.')
-                     : "Ningún proveedor cotizó todo: es el que más cubre (le faltan {$u['faltan']} artículo(s))." ?></div>
-    </div>
-    <?php if ($pa): ?>
-    <div>
-      <div class="t">Compra por artículo (mejor precio de cada uno)</div>
-      <div class="m"><?= lps($pa['total']) ?><?php if ($an['ahorro'] > 0): ?><span class="ahorro">ahorra <?= lps($an['ahorro']) ?></span><?php endif; ?></div>
-      <table>
-        <?php foreach ($pa['grupos'] as $oid => $g): ?>
-        <tr><td><strong><?= htmlspecialchars($nombreOf($oid)) ?></strong> — <?= count($g['items']) ?> artículo(s)</td>
-            <td style="text-align:right;font-family:'Courier New',monospace;white-space:nowrap"><?= lps($g['total']) ?></td></tr>
-        <?php endforeach; ?>
-      </table>
-      <div class="x"><?= count($pa['grupos']) > 1 ? 'Requiere ' . count($pa['grupos']) . ' órdenes de compra, una por proveedor.' : 'Coincide con un solo proveedor.' ?>
-        <?= $pa['sin_oferta'] ? ' ' . count($pa['sin_oferta']) . ' artículo(s) sin ninguna oferta.' : '' ?></div>
-    </div>
-    <?php endif; ?>
-  </div>
-  <?php endif; ?>
-
-  <div class="amount-block">
-    <div style="flex:1">
-      <div class="amount-label">Proveedor seleccionado</div>
-      <?php if ($sel): ?>
-      <div style="font-size:13pt;font-weight:800;color:#0D3F6A;margin-top:2px"><?= htmlspecialchars($sel['prov_nombre']) ?></div>
-      <?php if ($recoId !== null && (int)$sel['id'] !== (int)$recoId): ?>
-      <div style="font-size:8pt;color:#b45309;margin-top:3px">No es el proveedor único recomendado<?= $totalSel > $an['unico']['total'] ? ' (' . lps($totalSel - $an['unico']['total']) . ' más)' : '' ?>: ver la justificación.</div>
-      <?php endif; ?>
-      <?php else: ?>
-      <div style="font-size:10pt;color:#64748b;margin-top:2px">Pendiente de selección</div>
-      <?php endif; ?>
-    </div>
-    <?php if ($sel): ?><div class="amount-value"><?= lps($totalSel) ?></div><?php endif; ?>
-  </div>
-
-  <?php if ($doc['justificacion']): ?>
-  <div class="meta-section">
-    <div class="meta-grid">
-      <div class="meta-item meta-full">
-        <div class="meta-label">Justificación de la selección</div>
-        <div class="meta-value"><?= nl2br(htmlspecialchars($doc['justificacion'])) ?></div>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <?= sigBlock($fCO) ?>
+  <div class="co-comision"><span>Representantes de la comisión de compras</span>
+    <?php if ($an['con_detalle']): ?><span class="nota">En verde, el menor precio de cada artículo. «—»: no lo cotizó.<?= $sel ? ' ✔ Proveedor seleccionado.' : '' ?></span><?php endif; ?></div>
+  <?= sigBlock($fComision) ?>
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>
+<script>
+(function () {
+  var num = function (t) { t = (t || '').replace(/[,\sL]/g, '').replace(/^\./, ''); return t !== '' && !isNaN(t) ? parseFloat(t) : 0; };
+  var fmt = function (v) { return 'L. ' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var sub = <?= json_encode(array_map('floatval', $subtotal)) ?>;
+  var signos = <?= json_encode(array_column(array_merge(CO_OBLIGATORIOS, CO_OPCIONALES), 2, 0)) ?>;
+  // Total de costos de cada proveedor (el mismo cálculo de co.php para el PDF)
+  document.getElementById('co-tabla').addEventListener('input', function () {
+    sub.forEach(function (s, k) {
+      var t = s;
+      Object.keys(signos).forEach(function (c) {
+        var el = document.querySelector('[data-campo="o' + k + '_' + c + '"]');
+        if (el) t += signos[c] * num(el.innerText);
+      });
+      document.getElementById('co-total-' + k).textContent = fmt(t);
+    });
+  });
+  // Lo escrito → campos co_* del formulario de "Descargar PDF"
+  document.getElementById('memo-form').addEventListener('submit', function () {
+    var form = this;
+    form.querySelectorAll('input[name^="co_"]').forEach(function (i) { i.remove(); });
+    document.querySelectorAll('[data-campo]').forEach(function (el) {
+      var input = document.createElement('input');
+      input.type = 'hidden'; input.name = 'co_' + el.dataset.campo; input.value = el.innerText.trim();
+      form.appendChild(input);
+    });
+  });
+})();
+</script>
 <?php require __DIR__ . '/_fin.php';

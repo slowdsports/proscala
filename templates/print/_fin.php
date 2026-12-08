@@ -4,7 +4,7 @@
 <script src="<?= recurso('assets/vendor/html2pdf/html2pdf.bundle.min.js') ?>"></script>
 <script>
 <?php
-$orientation = (in_array($tipo, ['pl','pb']) && empty($esMemoProceso)) || $tipo === 'ccv' ? 'landscape' : 'portrait';
+$orientation = (in_array($tipo, ['pl','pb','co']) && empty($esMemoProceso)) || $tipo === 'ccv' ? 'landscape' : 'portrait';
 $isMultiPageDoc = ($tipo === 'proceso') || ($sgHasAlim ?? false);
 $pdfSelector = $isMultiPageDoc ? '#all-pages' : '.page';
 $safeNum     = preg_replace('/[^\w\-]/', '_', "$tipo-$docNum");

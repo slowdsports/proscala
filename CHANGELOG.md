@@ -11,6 +11,18 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.54.0 — 2026-12-07
+**Resumen y análisis de ofertas con el formato del donante**
+- La impresión del resumen de cotizaciones (Compras / Cotizaciones → Imprimir / PDF) sigue el formato del donante *Resumen y análisis de ofertas*, en hoja horizontal y con el estilo del sistema:
+  - Encabezado: para qué se está cotizando (y el proyecto), solicitud de compra No. y fecha.
+  - Bienes / servicios cotizados: No., descripción, unidad de medida, cantidad requerida y, por cada proveedor, precio unitario y precio total (en verde el menor precio de cada artículo; ✔ el proveedor seleccionado). Siempre salen al menos tres columnas de proveedor, como en el formato.
+  - **2** Costos obligatorios (sub-total, exento, 15 % de I.S.V., otros impuestos, descuentos) y costos opcionales (empaque y manipulación, seguro, despacho), con el **total de costos** de cada proveedor.
+  - **3** Plazo de entrega (el tiempo de entrega de cada oferta) e información de garantía.
+  - **4** Observaciones: por qué se eligió el proveedor (la justificación de la selección).
+  - Firmas de los representantes de la comisión de compras: Administración (elaboró), miembro de la comisión (revisó) y Dirección Ejecutiva / Coordinador (autoriza la compra), del flujo de aprobación.
+- El sistema no guarda impuestos, descuentos, costos opcionales ni garantía por oferta: se escriben en pantalla antes de imprimir o descargar, y el total de costos se suma solo (sub-total + I.S.V. + otros impuestos + costos opcionales − descuentos; el monto exento es informativo). También se pueden cambiar el plazo de entrega y las observaciones.
+- La recomendación automática del sistema (proveedor único y compra por artículo) ya no sale en la impresión; sigue en la pantalla de la cotización.
+
 ## 1.53.0 — 2026-12-07
 **Solicitud de compra con el formato del donante**
 - La impresión de la solicitud de compra (Compras / Solicitudes → Imprimir / PDF) sigue el formato del donante *Solicitud de compras*, con el estilo del sistema y sus cinco secciones numeradas:
