@@ -11,6 +11,19 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.55.0 — 2026-12-07
+**Orden de compra con el formato del donante**
+- La impresión de la orden de compra (Compras / Órdenes → Imprimir / PDF) sigue el formato del donante *Orden de compra*, con el estilo del sistema:
+  - Fecha, proyecto y correo de administración (el correo de la organización).
+  - **Datos del proveedor:** nombre, RTN, dirección, persona de contacto (contacto, teléfono y correo del proveedor) y fecha de entrega.
+  - **Sobre la solicitud y entrega:** solicitado por (el solicitante de la solicitud de compra y su cargo), fecha y número de la solicitud, lugar de entrega, persona de contacto (el solicitante) y condiciones de pago.
+  - Observaciones (las notas de la orden) y comentarios (línea en blanco).
+  - Artículos: No., descripción, unidad de medida (C/U si no tiene), cantidad, precio unitario y total.
+  - **Notas** del formato (derecho de devolución y documentos que el proveedor entrega en original a nombre de la organización) junto a los totales: sub-total, importe gravado 15 %, ISV 15 %, otros impuestos (impuesto de turismo), descuentos, envío / otros y total.
+  - Firmas Elaborado por (asistente administrativo), Revisado por (Contabilidad) y Aprobado por (Administrador / Coordinador / Director), del flujo de aprobación, con el nombre de la organización.
+- El importe gravado es la base del ISV (ISV ÷ 15 %). "Envío / otros" es lo que el total tenga además del sub-total, descuentos e impuestos (normalmente L. 0.00), porque la orden no lo registra aparte.
+- Ya no sale la cuenta contable de cada artículo en la impresión.
+
 ## 1.54.0 — 2026-12-07
 **Resumen y análisis de ofertas con el formato del donante**
 - La impresión del resumen de cotizaciones (Compras / Cotizaciones → Imprimir / PDF) sigue el formato del donante *Resumen y análisis de ofertas*, en hoja horizontal y con el estilo del sistema:
