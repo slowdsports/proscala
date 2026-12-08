@@ -92,6 +92,99 @@ function sigBlock(array $fs, string $cls = 'cols-3', string $sty = ''): string {
     return $html . '</div>';
 }
 
+// ── Recibos de planilla (plv, pav, pbv) con el formato del donante "Voucher o comprobante de pago" ──
+/**
+ * Datos comunes de los recibos de una planilla: la orden de pago que generó (número, forma de pago,
+ * cheque, fecha de pago y cuenta contable), el lugar (la ciudad de la organización) y las firmas
+ * Elaborado / Revisado / Autorizado del flujo con su cargo.
+ */
+function datosVoucherPlanilla(PDO $pdo, string $tabla, int $id, string $docFirmas, string $modulo, string $estado, string $orgDir): array {
+    $s = $pdo->prepare("SELECT op.numero, op.forma_pago, op.numero_cheque, op.fecha_pago, cc.codigo AS cta_codigo, cc.nombre AS cta_nombre
+        FROM ordenes_pago op LEFT JOIN cuentas_contables cc ON cc.id = op.cuenta_id
+        WHERE op.origen_tabla = ? AND op.origen_id = ? AND op.estado <> 'anulada' AND op.reembolso = 0 ORDER BY op.id DESC LIMIT 1");
+    $s->execute([$tabla, $id]);
+    $op = $s->fetch() ?: null;
+    $cheque = '';
+    if ($op) $cheque = ($op['numero_cheque'] ? ($op['forma_pago'] === 'cheque' ? 'Cheque ' : '') . $op['numero_cheque']
+                                            : ucfirst((string)$op['forma_pago'])) . ' · ' . $op['numero'];
+    $f = firmasProceso($pdo, $docFirmas, $modulo, $id, $estado);
+    $cargoDe = function (string $nombre) use ($pdo): string {
+        if (trim($nombre) === '') return '';
+        $s = $pdo->prepare("SELECT cargo FROM empleados WHERE CONCAT(nombre,' ',apellidos) = ? AND cargo <> '' LIMIT 1");
+        $s->execute([trim($nombre)]);
+        return (string)$s->fetchColumn();
+    };
+    $nom = fn(int $i) => trim((string)($f[$i]['emp_nombre'] ?? ''));
+    return [
+        'op'     => $op,
+        'cheque' => $cheque,
+        'linea'  => $op && $op['cta_nombre'] ? trim($op['cta_codigo'] . ' ' . $op['cta_nombre']) : '',
+        'lugar'  => implode(', ', array_slice(array_map('trim', explode(',', $orgDir ?: 'Tegucigalpa, Honduras')), -2)),
+        'firmas' => [[$nom(0), $cargoDe($nom(0))], [$nom(1), 'Contabilidad'], [$nom(2), 'Administrador / Coordinador']],
+    ];
+}
+
+/**
+ * Parte de arriba del recibo con los campos del formato: espacio para la copia del cheque o de la
+ * transferencia, lugar y fecha, nombre del empleado, monto y valor en letras, cuenta del proyecto,
+ * número de cheque / transferencia, banco y cuenta del beneficiario, y el concepto (descripción del
+ * gasto, nombre del proyecto y línea presupuestaria). Lo que el sistema no guarda (la cuenta
+ * bancaria del proyecto) queda en línea en blanco para llenarse a mano.
+ *   $v: fecha, nombre, cargo, monto, banco, cuenta, cheque, descripcion, proyecto, linea, lugar
+ */
+function voucherPagoDonante(array $v): string {
+    $h = fn($t) => htmlspecialchars((string)$t);
+    $fecha = $v['fecha'] ? (int)date('j', strtotime($v['fecha'])) . ' de ' . nombreMes((int)date('n', strtotime($v['fecha']))) . ' de ' . date('Y', strtotime($v['fecha'])) : '';
+    $campo = fn($l, $val, $extra = '') => "<tr><td class=\"l\">$l</td><td class=\"v\"$extra>" . ($val === '' ? '&nbsp;' : $val) . '</td></tr>';
+    return '<div class="vp-copia">Espacio para la copia del cheque o del comprobante de transferencia</div>'
+        . '<div class="vp-bloque"><div class="vp-top"><table class="vp-campos">'
+        . $campo('Lugar y fecha', $h(trim($v['lugar'] . ($fecha ? ", $fecha" : ''), ', ')))
+        . $campo('Nombre empleado / proveedor', '<strong>' . $h($v['nombre']) . '</strong>'
+                 . (!empty($v['cargo']) ? ' <span style="color:#64748b">· ' . $h($v['cargo']) . '</span>' : ''))
+        . $campo('Valor en letras', $h(montoEnLetras((float)$v['monto'])))
+        . $campo('No. cuenta del proyecto', '')
+        . '</table><div class="vp-monto">' . lps((float)$v['monto']) . '</div></div>'
+        . '<table class="vp-campos" style="margin-top:2px"><tr>'
+        . '<td class="l">No. cheque / transferencia</td><td class="v" style="width:24%">' . ($v['cheque'] === '' ? '&nbsp;' : $h($v['cheque'])) . '</td>'
+        . '<td class="l" style="width:48px;text-align:right">Banco</td><td class="v" style="width:16%">' . ($h($v['banco']) ?: '&nbsp;') . '</td>'
+        . '<td class="l" style="width:104px;text-align:right">No. cuenta beneficiario</td><td class="v mono">' . ($h($v['cuenta']) ?: '&nbsp;') . '</td>'
+        . '</tr></table></div>'
+        . '<div class="section-head">Concepto</div><div class="vp-bloque"><table class="vp-campos">'
+        . $campo('Descripción del gasto', $h($v['descripcion']))
+        . $campo('Nombre del proyecto', $h($v['proyecto']))
+        . $campo('Línea presupuestaria', $h($v['linea']))
+        . '</table></div>';
+}
+
+/** Partida contable del recibo: [[cuenta, descripción, debe, haber], …] con sus totales (la columna en 0 sale vacía). */
+function voucherPartida(array $filas): string {
+    $td = 0.0; $th = 0.0;
+    $html = '<div class="vp-bloque" style="padding-top:0"><table class="vp-partida"><thead><tr><th style="width:27%">Objeto de gasto / No. de cuenta contable</th><th>Descripción</th>'
+          . '<th class="r" style="width:17%">Debe</th><th class="r" style="width:17%">Haber</th></tr></thead><tbody>';
+    foreach ($filas as [$cta, $desc, $debe, $haber]) {
+        $td += $debe; $th += $haber;
+        $html .= '<tr><td>' . htmlspecialchars($cta) . '</td><td>' . htmlspecialchars($desc) . '</td><td class="r">' . ($debe ? lps($debe) : '') . '</td><td class="r">' . ($haber ? lps($haber) : '') . '</td></tr>';
+    }
+    return $html . '</tbody><tfoot><tr><td colspan="2" style="text-align:right">Totales</td><td class="r">' . lps($td) . '</td><td class="r">' . lps($th) . '</td></tr></tfoot></table></div>';
+}
+
+/**
+ * Pie del recibo: la declaración de quien recibe y la tabla de firmas del formato — Elaborado /
+ * Revisado / Autorizado por (nombre, cargo, firma y sello) y Recibí conforme (nombre, DNI, firma).
+ *   $firmas: [[nombre, cargo] × 3]
+ */
+function voucherFirmasDonante(array $firmas, string $recibe, string $dni, string $declaracion): string {
+    $h = fn($t) => htmlspecialchars((string)$t) ?: '&nbsp;';
+    $html = '<div class="vp-declara">' . $declaracion . '</div>'
+          . '<div class="vp-bloque" style="padding-top:6px"><table class="vp-firmas"><tr><th>Elaborado por</th><th>Revisado por</th><th>Autorizado por</th><th>Recibí conforme</th></tr><tr>';
+    foreach ($firmas as [$n]) $html .= '<td><div class="r">Nombre</div>' . $h($n) . '</td>';
+    $html .= '<td><div class="r">Nombre</div><strong>' . $h($recibe) . '</strong></td></tr><tr>';
+    foreach ($firmas as [, $c]) $html .= '<td><div class="r">Cargo</div>' . $h($c) . '</td>';
+    $html .= '<td><div class="r">DNI</div><span class="mono">' . $h($dni) . '</span></td></tr><tr class="firma">';
+    for ($i = 0; $i < 3; $i++) $html .= '<td><div class="r">Firma / sello</div></td>';
+    return $html . '<td><div class="r">Firma</div></td></tr></table></div>';
+}
+
 // ── Tabla "Distribución por Proyecto" de los recibos plv / pbv ─────
 // $cols: [clave => etiqueta]; la primera clave es el porcentaje.
 function voucherDistTabla(array $rep, array $proyMap, array $cols): string {

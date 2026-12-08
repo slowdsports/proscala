@@ -402,6 +402,29 @@ table.items tfoot tr:last-child td {
 .memo-cuadro .section-head { padding: 8px 14px; }
 .memo-cuadro table.items tbody td, .memo-cuadro table.items thead th, .memo-cuadro table.items tfoot td { padding-left: 14px; padding-right: 14px; }
 .memo-aviso { margin: 10px 42px 0; padding: 6px 12px; font-size: 8pt; color: #856404; background: #fff3cd; border-radius: 6px; }
+/* Recibos de planilla con el formato del donante "Voucher o comprobante de pago" (_funciones.php) */
+.vp-copia { margin:8px 28px 0; height:24mm; border:1.5px dashed #cbd5e1; border-radius:8px; display:flex; align-items:center; justify-content:center;
+  color:#94a3b8; font-size:7.5pt; letter-spacing:.06em; text-transform:uppercase; background:#fcfdfe; }
+.vp-bloque { padding:6px 28px 4px; }
+.vp-top { display:grid; grid-template-columns:1fr 170px; gap:18px; align-items:start; }
+.vp-campos { width:100%; border-collapse:collapse; font-size:8.5pt; }
+.vp-campos td { padding:2px 0; vertical-align:top; }
+.vp-campos td.l { width:150px; padding-right:10px; padding-top:4px; font-size:6.6pt; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#94a3b8; }
+.vp-campos td.v { border-bottom:1px solid #e2e8f0; }
+.vp-monto { border:1.5px solid #1B6BA8; border-radius:8px; padding:7px 12px; text-align:right; font-family:'Courier New', monospace;
+  font-size:13pt; font-weight:800; color:#0D3F6A; background:#f0f5fc; white-space:nowrap; }
+.vp-partida { width:100%; border-collapse:collapse; font-size:8pt; }
+.vp-partida th { background:#0D3F6A; color:#fff; padding:4px 8px; font-size:6.8pt; font-weight:600; text-align:left; }
+.vp-partida th.r, .vp-partida td.r { text-align:right; }
+.vp-partida td { padding:3px 8px; border-bottom:1px solid #e2e8f0; }
+.vp-partida td.r { font-family:'Courier New', monospace; white-space:nowrap; }
+.vp-partida tfoot td { font-weight:700; color:#0D3F6A; border-top:2px solid #1B6BA8; border-bottom:none; }
+.vp-declara { margin:8px 28px 0; font-size:8pt; line-height:1.5; color:#374151; text-align:justify; }
+.vp-firmas { width:100%; border-collapse:collapse; font-size:7.8pt; table-layout:fixed; }
+.vp-firmas th { background:#0D3F6A; color:#fff; padding:4px 8px; font-size:6.8pt; font-weight:600; text-align:center; }
+.vp-firmas td { border:1px solid #e2e8f0; padding:3px 8px; vertical-align:top; }
+.vp-firmas td .r { font-size:6.2pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; }
+.vp-firmas tr.firma td { height:38px; }
 @media screen {
   .memo-edit { outline: 1px dashed transparent; outline-offset: 3px; border-radius: 3px; transition: outline-color .15s, background .15s; }
   .memo-edit:hover { outline-color: #93c5fd; }

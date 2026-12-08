@@ -11,6 +11,17 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.57.0 — 2026-12-07
+**Recibos de planilla con todos los campos del voucher del donante**
+- Los recibos individuales de las planillas de sueldos (quincena o mensual), de asignación y de beneficios (décimo tercer y cuarto mes) tienen ahora todos los campos del formato del donante *Voucher o comprobante de pago*:
+  - Espacio para la copia del cheque o del comprobante de transferencia.
+  - Lugar y fecha (la ciudad de la organización y la fecha de pago de la orden de pago de la planilla, o la de la planilla), nombre del empleado con su cargo, monto y **valor en letras**.
+  - No. de cuenta del proyecto (línea para llenar a mano: el sistema no la guarda), **número de cheque / transferencia** (de la orden de pago de la planilla), banco y número de cuenta del empleado.
+  - **Concepto:** descripción del gasto (el periodo y el número de la planilla), nombre del proyecto (los de su distribución) y línea presupuestaria (la cuenta contable de la orden de pago).
+  - **Partida contable** debe / haber con sus totales. En la quincena: quincena bruta al debe; IHSS, RAP, ISR, Credimpulsa y el pago neto (Bancos) al haber. En asignación: la asignación y el pago. En beneficios: el beneficio, la deducción y el pago neto.
+  - Firmas en tabla: **Elaborado, Revisado y Autorizado por** (nombre, cargo y firma / sello, del flujo de aprobación de la planilla) y **Recibí conforme** (nombre, DNI y firma del empleado), con la declaración de recibido.
+- El desglose del pago pasa a la partida contable y la distribución por proyecto se mantiene; cada recibo sigue cabiendo en una hoja.
+
 ## 1.56.0 — 2026-12-07
 **Acta de recepción de bienes (nota de recepción) con el formato del donante**
 - La nota de recepción tiene ahora su documento en PDF con el formato del donante *Acta de recepción* (Compras / Nota de recepción → ver → **Acta de recepción**; `print.php?tipo=nr`), con el estilo del sistema:

@@ -2,7 +2,7 @@
 // ── Vouchers Individuales de Asignación ─────────────────────────
 // Plantilla de impresión (print.php): datos del documento y su contenido.
 
-$s = $pdo->prepare("SELECT pa.*, p.codigo AS proy_nombre
+$s = $pdo->prepare("SELECT pa.*, p.codigo AS proy_codigo, p.nombre AS proy_nombre
     FROM planilla_asignacion pa LEFT JOIN proyectos p ON pa.proyecto_id = p.id WHERE pa.id = ?");
 $s->execute([$id]); $doc = $s->fetch();
 if (!$doc) die('Planilla de asignación no encontrada.');
@@ -26,6 +26,7 @@ require __DIR__ . '/_inicio.php';
 <?php
 $mesesPAV = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 $periodoLabel = isset($doc['mes']) ? ($mesesPAV[$doc['mes']-1] . ' ' . $doc['anio']) : '';
+$vp = datosVoucherPlanilla($pdo, 'planilla_asignacion', $id, 'pa', 'planillas_asignacion.php', (string)$doc['estado'], (string)$orgDir);
 foreach ($detalle as $i => $d):
     $safeEmpName = preg_replace('/[^\w]/', '_', $d['emp_nombre']);
 ?>
@@ -40,85 +41,18 @@ foreach ($detalle as $i => $d):
   $idExtra = $periodoLabel ? ['Periodo', $periodoLabel] : null;
   require __DIR__ . '/_identificacion.php'; ?>
 
-  <div class="meta-section" style="background:#f0f5fc;border-color:#dbeafe">
-    <div class="meta-grid cols-4">
-      <div class="meta-item" style="grid-column:1/3">
-        <div class="meta-label">Empleado</div>
-        <div class="meta-value" style="font-size:12pt;font-weight:800;color:#0D3F6A"><?= htmlspecialchars($d['emp_nombre']) ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">N° Identidad</div>
-        <div class="meta-value mono"><?= htmlspecialchars($d['identidad'] ?? '—') ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">Cargo</div>
-        <div class="meta-value"><?= htmlspecialchars($d['cargo'] ?? '—') ?></div>
-      </div>
-      <?php if ($doc['proy_nombre']): ?>
-      <div class="meta-item">
-        <div class="meta-label">Proyecto</div>
-        <div class="meta-value"><?= htmlspecialchars($doc['proy_nombre']) ?></div>
-      </div>
-      <?php endif; ?>
-      <?php if ($d['banco'] ?? ''): ?>
-      <div class="meta-item">
-        <div class="meta-label">Banco</div>
-        <div class="meta-value"><?= htmlspecialchars($d['banco']) ?></div>
-      </div>
-      <?php endif; ?>
-      <?php if ($d['cuenta_banco'] ?? ''): ?>
-      <div class="meta-item">
-        <div class="meta-label">No. Cuenta</div>
-        <div class="meta-value mono"><?= htmlspecialchars($d['cuenta_banco']) ?></div>
-      </div>
-      <?php endif; ?>
-      <?php if ($doc['descripcion'] ?? ''): ?>
-      <div class="meta-item" style="grid-column:1/-1">
-        <div class="meta-label">Descripción</div>
-        <div class="meta-value"><?= htmlspecialchars($doc['descripcion']) ?></div>
-      </div>
-      <?php endif; ?>
-    </div>
-  </div>
-
-  <div class="section-head">Detalle de Asignación</div>
-  <div class="items-wrap" style="padding:0 28px;margin-top:10px">
-    <table style="width:100%;border-collapse:collapse;font-size:9pt">
-      <tbody>
-        <tr style="border-bottom:2px solid #e2e8f0;background:#f0f5fc">
-          <td style="padding:8px;font-weight:700;color:#0D3F6A">Concepto</td>
-          <td style="padding:8px;font-weight:700;color:#0D3F6A"><?= htmlspecialchars($d['concepto']) ?></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="amount-block" style="margin:14px 28px">
-    <div>
-      <div class="amount-label">Monto Asignado</div>
-      <div class="amount-value"><?= lps($d['monto']) ?></div>
-    </div>
-  </div>
-
-  <div style="margin:18px 28px 0;padding:18px 20px;border:1.5px dashed #cbd5e1;border-radius:8px;background:#fafafa">
-    <p style="font-size:9pt;line-height:1.7;color:#374151;margin-bottom:16px">
-      Yo, <strong><?= htmlspecialchars(mb_strtoupper($d['emp_nombre'])) ?></strong><?php if ($d['identidad'] ?? ''): ?>,
-      portador/a de la Tarjeta de Identidad número <strong><?= htmlspecialchars($d['identidad']) ?></strong><?php endif; ?>,
-      declaro haber recibido la suma de <strong><?= lps($d['monto']) ?></strong>
-      en concepto de <em><?= htmlspecialchars($d['concepto']) ?></em>, en conformidad con lo indicado.
-    </p>
-    <div style="display:grid;grid-template-columns:1fr 180px;gap:20px;margin-top:8px">
-      <div style="text-align:center">
-        <div style="border-top:1.5px solid #64748b;margin-bottom:5px;margin-top:36px"></div>
-        <div style="font-size:8pt;font-weight:600"><?= htmlspecialchars($d['emp_nombre']) ?></div>
-        <div style="font-size:7.5pt;color:#64748b">Firma y nombre del empleado</div>
-      </div>
-      <div>
-        <div style="font-size:8pt;color:#64748b;margin-bottom:4px">Fecha de recibo:</div>
-        <div style="border-bottom:1px solid #64748b;height:28px"></div>
-      </div>
-    </div>
-  </div>
+  <?php
+  // Formato del donante "Voucher o comprobante de pago": datos del pago, concepto y partida contable
+  echo voucherPagoDonante(['fecha' => $vp['op']['fecha_pago'] ?? null, 'lugar' => $vp['lugar'], 'nombre' => $d['emp_nombre'], 'cargo' => $d['cargo'],
+      'monto' => $d['monto'], 'banco' => $d['banco'], 'cuenta' => $d['cuenta_banco'], 'cheque' => $vp['cheque'],
+      'descripcion' => $d['concepto'] . ($doc['descripcion'] ? " — {$doc['descripcion']}" : '') . " (planilla de asignación {$doc['numero']}, $periodoLabel)",
+      'proyecto' => $doc['proy_codigo'] ? $doc['proy_codigo'] . ($doc['proy_nombre'] ? " — {$doc['proy_nombre']}" : '') : 'General', 'linea' => $vp['linea']]);
+  echo voucherPartida([[$vp['linea'] ?: 'Asignaciones al personal', $d['concepto'], (float)$d['monto'], 0],
+                       ['Bancos', 'Pago al empleado', 0, (float)$d['monto']]]);
+  echo voucherFirmasDonante($vp['firmas'], $d['emp_nombre'], (string)($d['identidad'] ?? ''),
+      'Yo, <strong>' . htmlspecialchars(mb_strtoupper($d['emp_nombre'])) . '</strong>'
+      . (($d['identidad'] ?? '') ? ', portador/a de la Tarjeta de Identidad número <strong>' . htmlspecialchars($d['identidad']) . '</strong>' : '')
+      . ', declaro haber recibido la suma de <strong>' . lps($d['monto']) . '</strong> en concepto de <em>' . htmlspecialchars($d['concepto']) . '</em>, en conformidad con lo indicado.'); ?>
 
   <div class="spacer"></div>
   <div class="doc-footer">

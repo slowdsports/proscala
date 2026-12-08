@@ -33,6 +33,7 @@ require __DIR__ . '/_inicio.php';
 <?php
 $mesNombrePlv = $meses[$doc['mes'] - 1];
 $quinceNamePlv = $quin;
+$vp = datosVoucherPlanilla($pdo, 'planilla_periodos', $id, 'pl', 'planillas.php', (string)$doc['estado'], (string)$orgDir);
 foreach ($detalle as $i => $d):
     $safeEmpName = preg_replace('/[^\w]/', '_', $d['empleado_nombre']);
 ?>
@@ -47,114 +48,36 @@ foreach ($detalle as $i => $d):
   $idExtra = $quinceNamePlv ? ['Periodo', $quinceNamePlv] : null;
   require __DIR__ . '/_identificacion.php'; ?>
 
-  <div class="meta-section" style="background:#f0f5fc;border-color:#dbeafe">
-    <div class="meta-grid cols-4">
-      <div class="meta-item" style="grid-column:1/3">
-        <div class="meta-label">Empleado</div>
-        <div class="meta-value" style="font-size:12pt;font-weight:800;color:#0D3F6A"><?= htmlspecialchars($d['empleado_nombre']) ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">N° Identidad</div>
-        <div class="meta-value mono"><?= htmlspecialchars($d['identidad'] ?? '—') ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">Cargo</div>
-        <div class="meta-value"><?= htmlspecialchars($d['cargo'] ?? '—') ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">Fecha de Pago</div>
-        <div class="meta-value"><?= fmtFecha($doc['fecha_pago'] ?? '') ?></div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-label">Banco</div>
-        <div class="meta-value"><?= htmlspecialchars($d['banco'] ?? '—') ?></div>
-      </div>
-      <?php if ($d['cuenta_banco']): ?>
-      <div class="meta-item">
-        <div class="meta-label">No. Cuenta</div>
-        <div class="meta-value mono"><?= htmlspecialchars($d['cuenta_banco']) ?></div>
-      </div>
-      <?php endif; ?>
-    </div>
-  </div>
+  <?php
+  // Formato del donante "Voucher o comprobante de pago": datos del pago, concepto y partida contable
+  $tieneDist = !empty($distV[$d['id']]);
+  $proyEmp = $tieneDist ? implode(', ', array_map(fn($pid) => proyectoLabel($proyMap, (int)$pid, true), array_keys($repartosV[$d['id']]))) : 'General';
+  $periodoTxt = ($plMensual ? 'Pago mensual' : 'Pago de la ' . $quinceNamePlv) . " de {$mesNombrePlv} {$doc['anio']}" . ($doc['numero'] ? " (planilla {$doc['numero']})" : '');
+  echo voucherPagoDonante(['fecha' => $vp['op']['fecha_pago'] ?? $doc['fecha_pago'], 'lugar' => $vp['lugar'], 'nombre' => $d['empleado_nombre'], 'cargo' => $d['cargo'],
+      'monto' => $d['sueldo_neto'], 'banco' => $d['banco'], 'cuenta' => $d['cuenta_banco'], 'cheque' => $vp['cheque'],
+      'descripcion' => $periodoTxt, 'proyecto' => $proyEmp, 'linea' => $vp['linea']]);
+  $partida = [[$vp['linea'] ?: 'Sueldos y salarios', ($plMensual ? 'Sueldo bruto' : 'Quincena bruta') . ' (sueldo mensual base ' . lps($d['sueldo_base'] ?? ($d['total_bruto'] * 2)) . ')', (float)$d['total_bruto'], 0],
+              ['Retenciones por pagar', 'IHSS (empleado)', 0, (float)$d['ihss_empleado']],
+              ['Retenciones por pagar', 'RAP (empleado)', 0, (float)$d['rap_empleado']]];
+  if ($d['isr'] > 0)         $partida[] = ['Retenciones por pagar', 'ISR', 0, (float)$d['isr']];
+  if ($d['credimpulsa'] > 0) $partida[] = ['Credimpulsa por pagar', 'Credimpulsa', 0, (float)$d['credimpulsa']];
+  $partida[] = ['Bancos', 'Pago neto al empleado', 0, (float)$d['sueldo_neto']];
+  echo voucherPartida($partida);
 
-  <div class="section-head">Detalle de Pago</div>
-  <div class="items-wrap" style="padding:0 28px;margin-top:10px">
-    <table style="width:100%;border-collapse:collapse;font-size:9pt">
-      <tbody>
-        <tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:7px 8px;color:#374151">Sueldo Mensual Base</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;color:#374151"><?= lps($d['sueldo_base'] ?? ($d['total_bruto'] * 2)) ?></td>
-        </tr>
-        <tr style="border-bottom:2px solid #e2e8f0;background:#f0f5fc">
-          <td style="padding:8px 8px;font-weight:700;color:#0D3F6A"><?= $plMensual ? 'Sueldo Bruto' : 'Quincena Bruta' ?></td>
-          <td style="padding:8px 8px;text-align:right;font-family:'Courier New',monospace;font-weight:700;color:#0D3F6A"><?= lps($d['total_bruto']) ?></td>
-        </tr>
-        <tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:7px 8px 7px 20px;color:#64748b;font-size:8.5pt">IHSS (Empleado)</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;color:#dc2626;font-size:8.5pt">(<?= lps($d['ihss_empleado']) ?>)</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:7px 8px 7px 20px;color:#64748b;font-size:8.5pt">RAP (Empleado)</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;color:#dc2626;font-size:8.5pt">(<?= lps($d['rap_empleado']) ?>)</td>
-        </tr>
-        <?php if ($d['isr'] > 0): ?>
-        <tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:7px 8px 7px 20px;color:#64748b;font-size:8.5pt">ISR</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;color:#dc2626;font-size:8.5pt">(<?= lps($d['isr']) ?>)</td>
-        </tr>
-        <?php endif; ?>
-        <?php if ($d['credimpulsa'] > 0): ?>
-        <tr style="border-bottom:1px solid #e2e8f0">
-          <td style="padding:7px 8px 7px 20px;color:#64748b;font-size:8.5pt">Credimpulsa</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;color:#dc2626;font-size:8.5pt">(<?= lps($d['credimpulsa']) ?>)</td>
-        </tr>
-        <?php endif; ?>
-        <tr style="border-bottom:2px solid #dc2626">
-          <td style="padding:7px 8px;font-weight:600;color:#991b1b">Total Deducciones</td>
-          <td style="padding:7px 8px;text-align:right;font-family:'Courier New',monospace;font-weight:700;color:#dc2626">(<?= lps($d['total_deducciones']) ?>)</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <?php $tieneDist = !empty($distV[$d['id']]);
   if ($tieneDist) echo voucherDistTabla($repartosV[$d['id']], $proyMap,
       ['pct_salario' => '%', 'total_bruto' => $plMensual ? 'SUELDO BRUTO' : 'QUINCENA BRUTA', 'total_deducciones' => 'DEDUCCIONES', 'sueldo_neto' => 'NETO']); ?>
 
-  <div class="amount-block" style="margin:14px 28px">
-    <div>
-      <div class="amount-label">Total a Pagar</div>
-      <div class="amount-value"><?= lps($d['sueldo_neto']) ?></div>
-    </div>
-  </div>
-
   <?php if (!empty($d['observacion'])): ?>
-  <div style="margin:12px 28px 0;padding:10px 14px;border-left:3px solid #1B6BA8;background:#f0f7ff;border-radius:4px">
-    <div class="obs-label" style="font-size:7.5pt;font-weight:700;color:#1B6BA8;margin-bottom:3px;text-transform:uppercase;letter-spacing:.05em">Observación</div>
-    <div style="font-size:8.5pt;color:#374151"><?= htmlspecialchars($d['observacion']) ?></div>
+  <div style="margin:8px 28px 0;padding:6px 12px;border-left:3px solid #1B6BA8;background:#f0f7ff;border-radius:4px;font-size:8pt;color:#374151">
+    <strong style="color:#1B6BA8">Observación:</strong> <?= htmlspecialchars($d['observacion']) ?>
   </div>
   <?php endif; ?>
-  <div style="margin:18px 28px 0;padding:18px 20px;border:1.5px dashed #cbd5e1;border-radius:8px;background:#fafafa">
-    <p style="font-size:9pt;line-height:1.7;color:#374151;margin-bottom:16px">
-      Yo, <strong><?= htmlspecialchars(mb_strtoupper($d['empleado_nombre'])) ?></strong><?php if ($d['identidad']): ?>,
-      portador/a de la Tarjeta de Identidad número <strong><?= htmlspecialchars($d['identidad']) ?></strong><?php endif; ?>,
-      declaro haber recibido la suma de <strong><?= lps($d['sueldo_neto']) ?></strong> correspondiente a la
-      <?= $quinceNamePlv ?> del período <strong><?= htmlspecialchars($mesNombrePlv . ' ' . $doc['anio']) ?></strong>,
-      en conformidad con el detalle<?= $tieneDist ? ' y la distribución por proyecto' : '' ?> indicado<?= $tieneDist ? 's' : '' ?>.
-    </p>
-    <div style="display:grid;grid-template-columns:1fr 180px;gap:20px;margin-top:8px">
-      <div style="text-align:center">
-        <div style="border-top:1.5px solid #64748b;margin-bottom:5px;margin-top:36px"></div>
-        <div style="font-size:8pt;font-weight:600"><?= htmlspecialchars($d['empleado_nombre']) ?></div>
-        <div style="font-size:7.5pt;color:#64748b">Firma y nombre del empleado</div>
-      </div>
-      <div>
-        <div style="font-size:8pt;color:#64748b;margin-bottom:4px">Fecha de recibo:</div>
-        <div style="border-bottom:1px solid #64748b;height:28px"></div>
-      </div>
-    </div>
-  </div>
+  <?= voucherFirmasDonante($vp['firmas'], $d['empleado_nombre'], (string)$d['identidad'],
+      'Yo, <strong>' . htmlspecialchars(mb_strtoupper($d['empleado_nombre'])) . '</strong>'
+      . ($d['identidad'] ? ', portador/a de la Tarjeta de Identidad número <strong>' . htmlspecialchars($d['identidad']) . '</strong>' : '')
+      . ', declaro haber recibido la suma de <strong>' . lps($d['sueldo_neto']) . '</strong> correspondiente a la ' . htmlspecialchars($quinceNamePlv)
+      . ' del período <strong>' . htmlspecialchars($mesNombrePlv . ' ' . $doc['anio']) . '</strong>, en conformidad con el detalle'
+      . ($tieneDist ? ' y la distribución por proyecto indicados.' : ' indicado.')) ?>
 
   <div class="spacer"></div>
   <div class="doc-footer">
