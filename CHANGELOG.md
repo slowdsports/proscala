@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.58.1 — 2026-12-08
+**Proceso completo de compra con los formatos nuevos**
+- Corregido: el **Proceso Completo** de la solicitud de compra seguía con el formato anterior. Ahora cada página (Solicitud de Compra, Orden de Compra y Orden de Pago) es la misma de su impresión individual, con el formato del donante, y cualquier cambio futuro a esos formatos se refleja también aquí.
+
 ## 1.58.0 — 2026-12-08
 **Memorándums: PARA al superior inmediato; OBJETIVO de la solicitud de compra**
 - El **PARA** de los memorándums de los procesos va dirigido al **superior inmediato del solicitante** según el organigrama (Roles y Permisos): la persona del puesto del que depende el suyo, con su cargo. Si ese puesto no tiene a nadie, se sube al siguiente. Sin superior en el organigrama, se mantiene el autorizador del flujo, como antes. En los documentos sin empleado solicitante (orden de compra, orden de pago, planillas), cuenta quien creó el proceso.

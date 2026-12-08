@@ -1,5 +1,7 @@
 <?php
 // Final de todos los documentos: hora de generación, descarga en PDF desde el navegador.
+// Dentro del proceso completo ($enProceso) lo pone proceso.php una sola vez, al final.
+if (!empty($enProceso)) return;
 ?>
 <script src="<?= recurso('assets/vendor/html2pdf/html2pdf.bundle.min.js') ?>"></script>
 <script>

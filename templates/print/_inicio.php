@@ -1,5 +1,8 @@
 <?php
 // Inicio de todos los documentos: <head> con los estilos comunes y la barra Cerrar / Descargar PDF.
+// Dentro del proceso completo (proceso.php, $enProceso) cada documento es solo una página más: el
+// inicio ya lo puso proceso.php.
+if (!empty($enProceso)) return;
 ?>
 <!DOCTYPE html>
 <html lang="es">
