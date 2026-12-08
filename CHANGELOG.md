@@ -11,6 +11,17 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.53.0 — 2026-12-07
+**Solicitud de compra con el formato del donante**
+- La impresión de la solicitud de compra (Compras / Solicitudes → Imprimir / PDF) sigue el formato del donante *Solicitud de compras*, con el estilo del sistema y sus cinco secciones numeradas:
+  1. Nombre del proyecto.
+  2. Presupuesto autorizado (el presupuesto estimado de la solicitud o, si no lo tiene, la suma de las líneas), moneda y cantidad total.
+  3. Descripción de los artículos requeridos: cantidad (con su unidad), descripción, precio unitario y total; si hay menos de cuatro líneas, se completan con líneas en blanco.
+  4. Financiamiento de la compra: 100 % del proyecto.
+  5. Objetivo / descripción general, con la justificación.
+- Firmas en tabla: **Solicitado por** (el solicitante, su cargo y la fecha de la solicitud) y **Autorizado por** (quien autorizó en el flujo, o el firmante configurado, con su cargo y la fecha de la autorización), cada uno con su espacio de firma y sello.
+- El expediente completo del proceso de compra no cambia.
+
 ## 1.52.0 — 2026-12-07
 **Memorándum de solicitud de compra**
 - El memorándum de la solicitud de compra (Compras / Solicitudes → Memorándum) sigue el formato del donante: asunto "Solicitud de compra", nueva fila **OBJETIVO** ("Especificar y justificar la solicitud de compra"), sin saludo, y un texto con el detalle de lo que se solicita (cantidad, unidad, descripción y precio estimado de cada línea), la fecha en que se requiere y la fecha prevista de entrega, el monto tentativo en números y en letras, el proyecto y la justificación.
