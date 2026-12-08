@@ -132,7 +132,7 @@ $flujoModulo = 'compras_recepcion.php'; $flujoId = $nr['id']; include __DIR__ . 
 <div class="card mb-3">
   <div class="card-header">
     <i class="fas fa-boxes-stacked"></i> NOTA DE RECEPCIÓN <?= $nr['numero'] ?> — <?= estadoBadge($nr['estado']) ?>
-    <div class="ms-auto no-print d-flex gap-2"><?= botonEditar($pdo, 'compras_recepcion.php', (int)$nr['id'], '?action=editar&id=' . $nr['id']) ?><button class="btn btn-sm btn-outline-secondary" onclick="printDoc()"><i class="fas fa-print"></i></button></div>
+    <div class="ms-auto no-print d-flex gap-2"><?= botonEditar($pdo, 'compras_recepcion.php', (int)$nr['id'], '?action=editar&id=' . $nr['id']) ?><a href="<?= BASE_URL ?>print.php?tipo=nr&id=<?= $nr['id'] ?>" target="_blank" class="btn btn-sm btn-outline-danger" title="Acta de recepción de bienes (formato del donante)"><i class="fas fa-file-pdf"></i> Acta de recepción</a><button class="btn btn-sm btn-outline-secondary" onclick="printDoc()"><i class="fas fa-print"></i></button></div>
   </div>
   <div class="card-body" style="font-size:.85rem;">
     <div class="row g-2">

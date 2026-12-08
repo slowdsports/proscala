@@ -127,6 +127,7 @@ try {
         ['35 Gastos - Control de combustible de vehículo', 'ccv',  $ids['gv_viaje']],
         ['36 Compras - Comprobante de pago',              'cp',    $ids['op']],
         ['37 Gastos - Memorándum de liquidación de viáticos', 'sg', $ids['sg_liq'],   'memo=1'],
+        ['38 Compras - Acta de recepción de bienes',      'nr',    $ids['nr']],
     ];
 
     $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'proscala_formatos_' . uniqid();
@@ -347,6 +348,17 @@ function cargarDatosDePrueba(PDO $db): array {
         'origen_tabla' => 'ordenes_compra', 'origen_id' => $oc]);
     $flujo('ordenes_pago', $op);
 
+    // Nota de recepción de la orden de compra (por último, después de la orden de pago)
+    $nr = $ins('notas_recepcion', ['numero' => "NR$yy-0001", 'orden_compra_id' => $oc, 'proveedor_id' => $prov[0], 'fecha' => $f(3, 12),
+        'factura_proveedor' => '000-001-01-00000123', 'fecha_factura' => $f(3, 12), 'receptor_id' => $emp['asis'], 'estado' => 'completa',
+        'notas' => 'Recibido en la oficina central (datos de prueba).']);
+    foreach ($items as $i => [$d, $u, $c, $p]) {
+        $pu = round($p * $factores[0][$i], 2);
+        $ins('notas_recepcion_detalle', ['nota_id' => $nr, 'descripcion' => $d, 'unidad' => $u, 'cantidad_pedida' => $c, 'cantidad_recibida' => $c,
+            'precio_unitario' => $pu, 'total' => $pu * $c, 'estado_item' => 'bueno', 'observacion' => $i === 1 ? 'Cajas selladas, sin daños' : null]);
+    }
+    $flujo('notas_recepcion', $nr);
+
     // ── Anticipos y liquidaciones ──
     $gvViaje = $ins('gastos_viaje', ['numero' => "GV$yy-0001", 'empleado_id' => $emp['tec'], 'firmante1_id' => $emp['tec'], 'proyecto_id' => $proy['agua'],
         'destino' => 'Comunidad Ejemplo, Departamento Demo', 'proposito' => 'Supervisión de la instalación de sistemas de agua y reunión con la junta de agua (datos de prueba).',
@@ -480,7 +492,7 @@ function cargarDatosDePrueba(PDO $db): array {
         'acuerdos' => "1. Presentar el informe trimestral a los donantes antes del 30 de septiembre.\n2. Programar las giras de campo de octubre.\n3. Actualizar el plan de compras del semestre.",
         'proxima_reunion' => $f(10, 3), 'estado' => 'aprobada']);
 
-    return ['sc' => $sc, 'co' => $co, 'oc' => $oc, 'op' => $op, 'gv_viaje' => $gvViaje, 'gv_compra' => $gvCompra, 'sg' => $sg, 'sg_liq' => $sgLiq,
+    return ['sc' => $sc, 'co' => $co, 'oc' => $oc, 'op' => $op, 'nr' => $nr, 'gv_viaje' => $gvViaje, 'gv_compra' => $gvCompra, 'sg' => $sg, 'sg_liq' => $sgLiq,
             'cc' => $cc, 'pl' => $pl, 'pa' => $paId, 'pb' => $pb, 'vac' => $vac, 'per' => $per, 'liq' => $liq, 'memo' => $memo, 'acta' => $acta,
             'emp_recibo' => $emp['tec'], 'emp_constancia' => $emp['cont'], 'usuario_impresion' => $usr['rrhh']];
 }

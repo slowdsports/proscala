@@ -695,6 +695,7 @@ prueba('Anticipo con vehículo: fechas y descripción obligatorias; el acta solo
     afirmar(in_array('arv', SOLICITUDES['gastos_viajes.php']['docs'], true) && in_array('rv', SOLICITUDES['gastos_solicitud.php']['docs'], true), 'docs de SOLICITUDES');
     iguales(['gastos_viajes.php'], DOCUMENTOS_MODULO['ccv'], 'módulo del control de combustible');
     iguales(['compras_pago.php'], DOCUMENTOS_MODULO['cp'], 'módulo del comprobante de pago');
+    iguales(['compras_recepcion.php'], DOCUMENTOS_MODULO['nr'], 'módulo del acta de recepción de bienes');
     foreach ([[1, 'UN LEMPIRA CON 00/100'], [21000, 'VEINTIÚN MIL LEMPIRAS CON 00/100'], [4600.5, 'CUATRO MIL SEISCIENTOS LEMPIRAS CON 50/100'],
               [1000000, 'UN MILLÓN DE LEMPIRAS CON 00/100'], [1234567.89, 'UN MILLÓN DOSCIENTOS TREINTA Y CUATRO MIL QUINIENTOS SESENTA Y SIETE LEMPIRAS CON 89/100']]
              as [$monto, $letras]) iguales($letras, montoEnLetras((float)$monto), "monto en letras de $monto");

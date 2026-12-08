@@ -11,6 +11,20 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.56.0 — 2026-12-07
+**Acta de recepción de bienes (nota de recepción) con el formato del donante**
+- La nota de recepción tiene ahora su documento en PDF con el formato del donante *Acta de recepción* (Compras / Nota de recepción → ver → **Acta de recepción**; `print.php?tipo=nr`), con el estilo del sistema:
+  - Fecha, orden de compra No., teléfono y correo de administración (los de la organización) y el proyecto.
+  - **Datos del proveedor:** nombre, dirección, persona de contacto (contacto, teléfono y correo) y fecha de entrega de la orden de compra.
+  - **Sobre la solicitud y entrega:** solicitado por (el solicitante de la solicitud de compra y su cargo), fecha y número de la solicitud, lugar de entrega y persona de contacto (quien recibe).
+  - Observaciones (las notas de la recepción) y comentarios (línea en blanco).
+  - Lo recibido: No., descripción, unidad de medida, cantidad recibida, precio unitario y total.
+  - **Comentarios o instrucciones especiales:** recepción parcial o con devolución, artículos recibidos de menos, dañados o incompletos, la observación de cada artículo y la factura del proveedor; junto a los totales: subtotal, impuesto, exento, envío / otros y total.
+  - Firmas: fecha de recepción, persona que recibe los bienes por el ejecutor (el receptor de la nota) y persona que entrega los bienes / proveedor.
+- La nota de recepción no guarda impuestos: el impuesto, el exento y el descuento salen de la orden de compra en la misma proporción de lo recibido (todo lo pedido: los mismos de la orden). Envío / otros sale en L. 0.00.
+- El botón de imprimir de la pantalla sigue igual.
+- Formato de muestra: acta de recepción de bienes.
+
 ## 1.55.0 — 2026-12-07
 **Orden de compra con el formato del donante**
 - La impresión de la orden de compra (Compras / Órdenes → Imprimir / PDF) sigue el formato del donante *Orden de compra*, con el estilo del sistema:
