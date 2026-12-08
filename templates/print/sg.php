@@ -5,6 +5,7 @@
 
 $s = $pdo->prepare("SELECT sg.*, " . SQL_BENEFICIARIO_GASTO . " AS emp_nombre,
     COALESCE(e.identidad, pr.rtn) AS emp_identidad, IF(sg.proveedor_id IS NULL, e.cargo, 'Consultor') AS emp_cargo,
+    e.departamento AS emp_departamento,
     p.codigo AS proy_nombre,
     gv.numero AS gv_numero, gv.id AS gv_id, gv.viaticos_anticipados, gv.tipo AS gv_tipo,
     gv.monto_alimentacion, gv.fecha_salida AS gv_fecha_salida,
@@ -21,7 +22,10 @@ if (!$doc) die('Solicitud de gastos no encontrada.');
 $s2 = $pdo->prepare("SELECT d.*, cc.codigo AS cuenta_codigo, cc.nombre AS cuenta_nombre FROM solicitud_gastos_detalle d
     LEFT JOIN cuentas_contables cc ON d.cuenta_id = cc.id WHERE d.solicitud_id = ? ORDER BY d.fecha, d.id");
 $s2->execute([$id]); $detalle = $s2->fetchAll();
-$title  = $doc['viaje_id'] ? 'LIQUIDACIÓN DE GASTOS' : 'SOLICITUD DE GASTOS';   // ligada a un anticipo
+// Liquidación de un anticipo de viaje: formato del donante "Liquidación de viáticos y otros gastos de viaje"
+$sgViaje = $doc['viaje_id'] && ($doc['gv_tipo'] ?? '') !== 'compra';
+$title  = $sgViaje ? 'LIQUIDACIÓN DE VIÁTICOS Y OTROS GASTOS DE VIAJE'
+        : ($doc['viaje_id'] ? 'LIQUIDACIÓN DE GASTOS' : 'SOLICITUD DE GASTOS');   // ligada a un anticipo
 $docNum = $doc['numero'];
 
 // Firmas
@@ -36,7 +40,188 @@ $sgHasAlim = ($doc['monto_alimentacion'] ?? 0) > 0;
 require __DIR__ . '/_inicio.php';
 if ($sgHasAlim) echo '<div id="all-pages">';
 require __DIR__ . '/_pagina_inicio.php';
+
+if ($sgViaje):
+  // ══ LIQUIDACIÓN DE VIÁTICOS Y OTROS GASTOS DE VIAJE (formato del donante) ══
+  $esConsultor = !empty($doc['proveedor_id']);
+  $gvViaje  = ['id' => $doc['gv_id'], 'fecha_salida' => $doc['gv_fecha_salida'], 'fecha_regreso' => $doc['gv_fecha_regreso'],
+               'monto_alimentacion' => $doc['monto_alimentacion']];
+  $anticipo = desgloseViaticos($pdo, $gvViaje);                 // lo pedido en el anticipo
+  $gastos   = desgloseViaticos($pdo, $gvViaje, (int)$doc['id']); // lo gastado según esta liquidación
+  $fmtCorta = fn($f) => $f ? date('d/m/y', strtotime($f)) : '—';
+  $depto    = $esConsultor ? 'Consultor externo' : (trim((string)$doc['emp_departamento']) ?: '—');
+  $recibido = (float)$doc['viaticos_anticipados'];
+  $gastado  = (float)$doc['monto_total'];
+  // Ítems de la liquidación: los conceptos del anticipo y de los gastos, en ese orden, sin repetir
+  $items = [];
+  foreach ([$anticipo['conceptos'], $gastos['conceptos']] as $lista)
+      foreach (array_keys($lista) as $c) $items[$c] = [(float)($anticipo['conceptos'][$c] ?? 0), (float)($gastos['conceptos'][$c] ?? 0)];
+  $items = array_filter($items, fn($v) => $v[0] > 0 || $v[1] > 0);
+  // Documentos adjuntos que corresponden a los gastos efectuados (para marcar con X)
+  $adjMarcas = [
+      'Factura de hotel'       => $gastos['conceptos']['Hospedaje'] > 0,
+      'Factura de combustible' => $gastos['combustible'],
+      'Recibo de peajes'       => $gastos['peajes'],
+      'Otros gastos'           => count($gastos['conceptos']) > 2 + (int)$gastos['combustible'] + (int)$gastos['peajes'],
+      'Informe de gira'        => trim((string)($doc['reporte_actividades'] ?? '')) !== '',
+  ];
+  $fLV = [
+      ['etiqueta' => ($esConsultor ? 'Nombre y firma del consultor' : 'Nombre y firma del empleado') . ' · ' . $depto, 'emp_nombre' => $doc['emp_nombre']],
+      ['etiqueta' => 'Firma y sello · Contabilidad',              'emp_nombre' => trim((string)($fSG[1]['emp_nombre'] ?? '')) ?: ' '],
+      ['etiqueta' => 'Firma y sello · Administrador/Coordinador', 'emp_nombre' => trim((string)($fSG[2]['emp_nombre'] ?? '')) ?: ' '],
+  ];
+  $th2 = 'style="text-align:center;border-bottom:1px solid rgba(255,255,255,.25)"';
 ?>
+
+  <div class="meta-section">
+    <div class="meta-grid cols-3">
+      <div class="meta-item">
+        <div class="meta-label"><?= $esConsultor ? 'Proveedor / Consultor' : 'Nombre del empleado' ?></div>
+        <div class="meta-value" style="font-weight:700"><?= htmlspecialchars($doc['emp_nombre']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Cargo desempeñado</div>
+        <div class="meta-value"><?= htmlspecialchars($doc['emp_cargo'] ?: '—') ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Unidad / Departamento</div>
+        <div class="meta-value"><?= htmlspecialchars($depto) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Categoría del empleado</div>
+        <div class="meta-value">N/A</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Memorándum de solicitud</div>
+        <div class="meta-value mono"><?= htmlspecialchars($doc['gv_numero']) ?></div>
+      </div>
+      <?php if ($doc['proy_nombre']): ?>
+      <div class="meta-item">
+        <div class="meta-label">Proyecto</div>
+        <div class="meta-value"><?= htmlspecialchars($doc['proy_nombre']) ?></div>
+      </div>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <div class="section-head">Datos de viaje del empleado</div>
+  <div class="meta-section">
+    <div class="meta-grid cols-3">
+      <div class="meta-item">
+        <div class="meta-label">Fecha de salida (dd/mm/aa)</div>
+        <div class="meta-value mono"><?= $fmtCorta($doc['gv_fecha_salida']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Fecha de regreso (dd/mm/aa)</div>
+        <div class="meta-value mono"><?= $fmtCorta($doc['gv_fecha_regreso']) ?></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Destino</div>
+        <div class="meta-value"><?= htmlspecialchars($doc['gv_destino'] ?? '—') ?></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Viáticos por día según los gastos efectuados -->
+  <div class="items-wrap">
+    <table class="items">
+      <thead>
+        <tr>
+          <th rowspan="2" style="vertical-align:middle">Fecha</th>
+          <th rowspan="2" style="vertical-align:middle">Tipo de viático</th>
+          <th rowspan="2" style="vertical-align:middle">Ciudades de ejecución de funciones</th>
+          <th rowspan="2" style="vertical-align:middle;text-align:center">Zona</th>
+          <th colspan="3" <?= $th2 ?>>Asignación de gastos de viaje por día</th>
+        </tr>
+        <tr>
+          <th class="r">Monto de asignación diaria</th>
+          <th style="text-align:center">Días de viaje</th>
+          <th class="r">Monto de asignación total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach (array_slice($gastos['filas'], 0, 2) as $i => [$tv, $diaria, $diasF, , $monto]):
+          $hasta = $i === 1 ? $gastos['hasta_hosp'] : $doc['gv_fecha_regreso']; ?>
+        <tr>
+          <td style="white-space:nowrap"><?= $monto > 0 ? $fmtCorta($gastos['desde']) . ($hasta !== $gastos['desde'] ? ' – ' . $fmtCorta($hasta) : '') : '—' ?></td>
+          <td><?= htmlspecialchars($tv) ?></td>
+          <td><?= htmlspecialchars($doc['gv_destino'] ?? '') ?></td>
+          <td class="c"></td><!-- zona: el sistema no la registra; se llena a mano si el reglamento la pide -->
+          <td class="r"><?= lps($diaria) ?></td>
+          <td class="c"><?= $diasF ?? '—' ?></td>
+          <td class="r"><?= lps($monto) ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6" style="text-align:right;padding-right:12px">TOTAL</td>
+          <td class="r"><?= lps($gastos['filas'][0][4] + $gastos['filas'][1][4]) ?></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="section-head">Liquidación de viáticos</div>
+  <div class="items-wrap">
+    <table class="items">
+      <thead>
+        <tr><th style="width:3em">Ítem</th><th>Descripción</th><th class="r">Anticipo recibido</th><th class="r">Gastos efectuados</th></tr>
+      </thead>
+      <tbody>
+        <?php $n = 1; foreach ($items as $concepto => [$ant, $gas]): ?>
+        <tr>
+          <td class="c"><?= $n++ ?></td>
+          <td><?= htmlspecialchars($concepto) ?></td>
+          <td class="r"><?= lps($ant) ?></td>
+          <td class="r"><?= lps($gas) ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="text-align:right;padding-right:12px;color:#64748b;font-size:8pt">Suma de gastos</td>
+          <td class="r"><?= lps($recibido) ?></td>
+          <td class="r"><?= lps($gastado) ?></td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align:right;padding-right:12px">
+            Diferencia con relación al anticipo:
+            &nbsp;Saldo a favor ( <?= $gastado > $recibido ? 'X' : '&nbsp;' ?> )
+            &nbsp;A reintegrar ( <?= $gastado < $recibido ? 'X' : '&nbsp;' ?> )
+          </td>
+          <td class="r" style="color:<?= $gastado > $recibido ? '#dc2626' : '#16a34a' ?>"><?= lps(abs($gastado - $recibido)) ?></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 210px;gap:16px;margin:14px 28px 0;align-items:start">
+    <div style="border:1px solid #dbeafe;border-radius:8px;overflow:hidden">
+      <div class="section-head" style="padding:6px 12px">Importante</div>
+      <div style="padding:8px 12px;font-size:8pt;line-height:1.55;color:#374151;text-align:justify">
+        <p style="margin-bottom:6px">Los viáticos se asignarán con base al Artículo N° 10 del Reglamento de Viáticos y Otros Gastos de Viaje para los empleados del proyecto.</p>
+        <p>La asignación diaria de viáticos se contará por cada noche que el viajero permanezca fuera de su domicilio habitual. Para computar los días se
+        reconocerá una suma equivalente al 25% de la tarifa diaria por el día en el que el viajero regrese a su sede, según se establece en el Artículo N° 20
+        del Reglamento de Viáticos y Otros Gastos de Viaje.</p>
+      </div>
+    </div>
+    <div style="border:1px solid #dbeafe;border-radius:8px;overflow:hidden">
+      <div class="section-head" style="padding:6px 12px">Documentos adjuntos</div>
+      <table style="width:100%;border-collapse:collapse;font-size:8pt">
+        <?php foreach ($adjMarcas as $docAdj => $marcado): ?>
+        <tr style="border-bottom:1px solid #eef2f7">
+          <td style="padding:4px 12px"><?= $docAdj ?></td>
+          <td style="padding:4px 12px;width:2.5em;text-align:center;font-weight:700;color:#0D3F6A"><?= $marcado ? 'X' : '' ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </table>
+    </div>
+  </div>
+
+  <?= sigBlock($fLV) ?>
+
+<?php else: /* solicitud de gastos, o liquidación de un anticipo para compra: formato propio del sistema */ ?>
 
   <?php if ($doc['gv_numero']): ?>
   <div class="ref-chain">
@@ -134,7 +319,8 @@ require __DIR__ . '/_pagina_inicio.php';
 
   <?= sigBlock($fSG) ?>
 
-<?php require __DIR__ . '/_pagina_fin.php'; ?>
+<?php endif; /* sgViaje */
+require __DIR__ . '/_pagina_fin.php'; ?>
 
 <?php if ($sgHasAlim): ?>
 <!-- ══ VOUCHER DE ALIMENTACIÓN ══ -->

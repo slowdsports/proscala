@@ -11,6 +11,16 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.48.0 — 2026-12-07
+**Liquidación de un anticipo de viaje con el formato del donante "Liquidación de viáticos y otros gastos de viaje"**
+- El PDF de la liquidación de un anticipo de viáticos (Gastos / Solicitud de gastos ligada a un anticipo de viaje) pasa a llamarse *Liquidación de viáticos y otros gastos de viaje*, con el encabezado y pie de los demás documentos.
+- Datos del empleado (nombre, cargo, unidad / departamento, categoría N/A, memorándum de solicitud = número del anticipo, proyecto) y datos del viaje (fechas de salida y regreso en dd/mm/aa, destino).
+- **Asignación de gastos de viaje por día** según lo gastado: fecha (del… al…), tipo de viático, ciudades de ejecución de funciones, zona (en blanco, para llenarla a mano), asignación diaria, días de viaje y total; alimentación por día y hospedaje por noche.
+- **Liquidación de viáticos:** cada concepto con el anticipo recibido y los gastos efectuados, la suma de gastos y la diferencia con relación al anticipo, marcada como *Saldo a favor* (gastó más que el anticipo) o *A reintegrar* (gastó menos).
+- Recuadros **Importante** (artículos 10 y 20 del Reglamento de Viáticos y Otros Gastos de Viaje) y **Documentos adjuntos** marcados con X según los gastos: factura de hotel, de combustible, recibo de peajes, otros gastos e informe de gira (si la liquidación tiene el reporte de actividades).
+- Firmas del formato: empleado (con su departamento), Contabilidad (quien revisó) y Administrador/Coordinador (quien autorizó).
+- La solicitud de gastos sin anticipo, la liquidación de un anticipo para compra y el voucher de alimentación no cambian.
+
 ## 1.47.0 — 2026-12-07
 **Anticipo de viáticos con el formato del donante "Solicitud de viáticos y otros gastos de viaje"**
 - El PDF del anticipo de viáticos pasa a llamarse *Solicitud de viáticos y otros gastos de viaje*, con el encabezado y pie de los demás documentos.
