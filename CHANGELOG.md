@@ -11,6 +11,13 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.52.0 — 2026-12-07
+**Memorándum de solicitud de compra**
+- El memorándum de la solicitud de compra (Compras / Solicitudes → Memorándum) sigue el formato del donante: asunto "Solicitud de compra", nueva fila **OBJETIVO** ("Especificar y justificar la solicitud de compra"), sin saludo, y un texto con el detalle de lo que se solicita (cantidad, unidad, descripción y precio estimado de cada línea), la fecha en que se requiere y la fecha prevista de entrega, el monto tentativo en números y en letras, el proyecto y la justificación.
+- Las fechas requerida y de entrega salen como líneas en blanco porque la solicitud no las guarda; se llenan en pantalla o a mano.
+- Como en los demás memorándums, todo se puede cambiar en pantalla antes de imprimir o descargar.
+- Los memorándums de cotización, orden de compra y orden de pago no cambian.
+
 ## 1.51.0 — 2026-12-07
 **Memorándum de liquidación de viáticos**
 - El memorándum de la liquidación de un anticipo de viaje (Gastos / Solicitud de gastos → Memorándum) sigue el formato del donante: *Memorándum de liquidación de viáticos*, asunto "Entrega de liquidación de viáticos", sin saludo, y el texto "En referencia al memorándum <anticipo> de fecha <…>, mediante el cual se solicitó la asignación de viáticos correspondientes a la gira realizada en <destino> del <…> al <…>, para presentar informe correspondiente de la liquidación de <persona>. Se adjunta la liquidación de viáticos, factura original e informe de liquidación."

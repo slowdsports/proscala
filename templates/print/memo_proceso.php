@@ -21,7 +21,7 @@ $rango = fn($a, $b) => 'del ' . fmtFecha($a) . ' al ' . fmtFecha($b);
 
 // Por documento: $m = [tipo legible, fila del documento, fecha del documento, cuerpo (párrafos)].
 // El anticipo de viáticos llena además $viaticos (cuadro de datos) y $filasViaticos (tabla de montos).
-$m = $viaticos = $asuntoMemo = null; $filasViaticos = [];
+$m = $viaticos = $asuntoMemo = $objetivoMemo = null; $filasViaticos = [];   // $objetivoMemo: fila OBJETIVO bajo el asunto
 $saludoMemo = 'Reciba un cordial y respetuoso saludo.';   // '' = sin saludo (memorándum de liquidación de viáticos)
 switch ($tipo) {
     case 'sc':
@@ -29,13 +29,27 @@ switch ($tipo) {
             (SELECT SUM(COALESCE(d.cantidad,1) * COALESCE(d.precio_estimado,0)) FROM solicitud_compra_detalle d WHERE d.solicitud_id = sc.id) AS total_det
             FROM solicitud_compra sc JOIN empleados e ON sc.solicitante_id = e.id LEFT JOIN proyectos p ON sc.proyecto_id = p.id WHERE sc.id = ?");
         if (!$r) break;
+        // ── Memorándum de solicitud de compra (formato del donante): asunto "Solicitud de compra",
+        //    objetivo, sin saludo; el bien o servicio con sus cantidades, las fechas en que se requiere
+        //    y de entrega (el sistema no las guarda: líneas para completar), el monto tentativo y el proyecto ──
         $monto = (float)($r['total_det'] ?: $r['presupuesto_estimado']);
+        $s = $pdo->prepare("SELECT descripcion, unidad, cantidad, precio_estimado FROM solicitud_compra_detalle WHERE solicitud_id = ? ORDER BY id");
+        $s->execute([$id]);
+        $cant = fn($c) => rtrim(rtrim(number_format((float)($c ?? 1), 2, '.', ','), '0'), '.');
+        $lineas = array_map(fn($d) => '• ' . $cant($d['cantidad']) . ($d['unidad'] ? " {$d['unidad']}" : '') . " — {$d['descripcion']}"
+            . ((float)$d['precio_estimado'] > 0 ? ' (precio estimado ' . lps((float)$d['precio_estimado']) . ')' : ''), $s->fetchAll());
+        $asuntoMemo   = 'Solicitud de compra';
+        $objetivoMemo = 'Especificar y justificar la solicitud de compra';
+        $saludoMemo   = '';
         $m = ['Solicitud de Compra', $r, $r['fecha'], [
-            "Por este medio remito la Solicitud de Compra N° {$r['numero']}, de fecha " . fmtFecha($r['fecha']) . $proy($r)
-            . ", para la adquisición de: {$r['descripcion']}" . ($monto > 0 ? ", por un presupuesto estimado de " . lps($monto) : '') . '.',
+            "Por este medio solicito la adquisición de {$r['descripcion']}" . ($lineas ? ', de acuerdo con el siguiente detalle:' : '.'),
+            implode("\n", $lineas),
+            'Se requiere para el ____/____/________, con fecha prevista de entrega el ____/____/________'
+                . ($r['urgencia'] !== 'normal' ? ' (solicitud ' . str_replace('_', ' ', $r['urgencia']) . ')' : '') . '. '
+                . ($monto > 0 ? 'El monto tentativo presupuestado es de ' . lps($monto) . ' (' . mb_strtolower(montoEnLetras($monto)) . ').' : ''),
+            ($r['proy_codigo'] ? "La adquisición se realizará en el marco del proyecto {$r['proy_codigo']}" . ($r['proy_nombre'] ? " ({$r['proy_nombre']})" : '')
+                : 'La adquisición se realizará') . ', de conformidad con las necesidades y actividades previstas para su ejecución.',
             $r['justificacion'] ? "Justificación: {$r['justificacion']}" : '',
-            $r['urgencia'] !== 'normal' ? 'La solicitud se clasifica como ' . str_replace('_', ' ', $r['urgencia']) . '.' : '',
-            'Agradeceré su revisión y autorización para continuar con el proceso de compra.',
         ]];
         break;
 
@@ -266,6 +280,7 @@ $memoDef = [
     'saludo' => $saludoMemo,
     'cuerpo' => implode("\n\n", array_filter($parrafos, fn($p) => trim($p) !== '')),
 ];
+if ($objetivoMemo !== null) $memoDef['objetivo'] = $objetivoMemo;
 foreach ($viaticos ?? [] as [$clave, , $valor]) $memoDef[$clave] = $valor;
 $memo = [];
 foreach ($memoDef as $k => $v) {
@@ -283,14 +298,14 @@ require __DIR__ . '/_inicio.php';
 require __DIR__ . '/_pagina_inicio.php';
 $e  = fn(string $t) => nl2br(htmlspecialchars($t));
 $ed = fn(string $campo, string $extra = '') => "class=\"memo-edit\" contenteditable=\"true\" data-campo=\"$campo\"$extra";
-$lbl = 'font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em';
+$lbl = 'font-weight:800;width:92px;padding:4px 12px 4px 0;vertical-align:top;color:#0D3F6A;letter-spacing:.04em';
 ?>
 
   <div class="no-print memo-aviso">✎ Haga clic sobre cualquier texto del memorándum (PARA, DE, fecha, asunto, datos…) para modificarlo antes de imprimir o descargar.</div>
 
   <div class="letter-body">
     <table style="width:100%;border-collapse:collapse;margin-bottom:6px;font-size:9.5pt">
-      <?php foreach (['para' => 'PARA:', 'de' => 'DE:', 'fecha' => 'FECHA:', 'asunto' => 'ASUNTO:'] as $campo => $rotulo): ?>
+      <?php foreach (['para' => 'PARA:', 'de' => 'DE:', 'fecha' => 'FECHA:', 'asunto' => 'ASUNTO:'] + (isset($memo['objetivo']) ? ['objetivo' => 'OBJETIVO:'] : []) as $campo => $rotulo): ?>
       <tr>
         <td style="<?= $lbl ?>"><?= $rotulo ?></td>
         <td style="padding:4px 0;vertical-align:top<?= $campo === 'asunto' ? ';font-weight:700' : '' ?>" <?= $ed($campo) ?>><?= $e($memo[$campo]) ?></td>
