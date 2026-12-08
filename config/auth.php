@@ -143,6 +143,7 @@ const PAGINAS_LIBRES = ['perfil.php', 'print.php', 'pdf_download.php', 'index.ph
 const DOCUMENTOS_MODULO = [
     'sc'  => ['compras_solicitud.php'], 'co' => ['compras_cotizaciones.php'], 'oc' => ['compras_orden.php'], 'op' => ['compras_pago.php'],
     'proceso' => ['compras_solicitud.php', 'compras_orden.php', 'compras_pago.php'],
+    'cp'  => ['compras_pago.php'],                          // comprobante de pago de la orden de pago
     'pl'  => ['planillas.php'], 'plp' => ['planillas.php'], 'plc' => ['planillas.php'], 'plv' => ['planillas.php'],
     'pa'  => ['planillas_asignacion.php'], 'pav' => ['planillas_asignacion.php'],
     'pb'  => ['planillas_beneficios.php'], 'pbp' => ['planillas_beneficios.php'], 'pbv' => ['planillas_beneficios.php'],

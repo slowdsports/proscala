@@ -61,6 +61,41 @@ function lps(float $v): string {
     return 'L. ' . number_format($v, 2, '.', ',');
 }
 
+/**
+ * Monto en letras para cheques y comprobantes: 4600.5 → "CUATRO MIL SEISCIENTOS LEMPIRAS CON 50/100".
+ * Hasta 999,999,999.99.
+ */
+function montoEnLetras(float $monto): string {
+    $monto    = round(abs($monto), 2);
+    $entero   = (int)floor($monto);
+    $centavos = (int)round(($monto - $entero) * 100);
+    if ($centavos === 100) { $entero++; $centavos = 0; }
+    $unidades = ['', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ', 'ONCE', 'DOCE', 'TRECE',
+                 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS',
+                 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO', 'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE'];
+    $decenas  = [3 => 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+    $centenas = [1 => 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
+    // 0–999; $apocope: "UN" / "VEINTIÚN" / "… Y UN" delante de MIL, MILLONES o LEMPIRAS
+    $menorMil = function (int $n, bool $apocope) use ($unidades, $decenas, $centenas): string {
+        if ($n === 100) return 'CIEN';
+        $partes = [];
+        if ($n >= 100) { $partes[] = $centenas[intdiv($n, 100)]; $n %= 100; }
+        if ($n >= 30) { $partes[] = $decenas[intdiv($n, 10)] . ($n % 10 ? ' Y ' . $unidades[$n % 10] : ''); }
+        elseif ($n > 0) { $partes[] = $unidades[$n]; }
+        $t = implode(' ', $partes);
+        if ($apocope) $t = preg_replace(['/VEINTIUNO$/u', '/UNO$/u'], ['VEINTIÚN', 'UN'], $t);
+        return $t;
+    };
+    $millones = intdiv($entero, 1000000); $miles = intdiv($entero % 1000000, 1000); $resto = $entero % 1000;
+    $partes = [];
+    if ($millones) $partes[] = $millones === 1 ? 'UN MILLÓN' : $menorMil($millones, true) . ' MILLONES';
+    if ($miles)    $partes[] = $miles === 1 ? 'MIL' : $menorMil($miles, true) . ' MIL';
+    if ($resto)    $partes[] = $menorMil($resto, true);
+    $texto = $partes ? implode(' ', $partes) : 'CERO';
+    if ($millones && !$miles && !$resto) $texto .= ' DE';   // "UN MILLÓN DE LEMPIRAS"
+    return $texto . ($entero === 1 ? ' LEMPIRA' : ' LEMPIRAS') . ' CON ' . str_pad((string)$centavos, 2, '0', STR_PAD_LEFT) . '/100';
+}
+
 function fmtFecha(string $d): string {
     if (!$d || $d === '0000-00-00') return '—';
     return date('d/m/Y', strtotime($d));

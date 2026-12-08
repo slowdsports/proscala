@@ -11,6 +11,16 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.50.0 — 2026-12-07
+**Comprobante de pago de las órdenes de pago**
+- Orden de Pago: botón **Comprobante de pago** junto al Memorándum. Abre el formato del donante (voucher o comprobante de pago) con el encabezado y pie de los demás documentos.
+- Arriba, el espacio para la copia del cheque o del comprobante de transferencia. Luego lugar y fecha (del pago), nombre del empleado o proveedor, monto, **valor en letras** (p. ej. "VEINTICUATRO MIL OCHOCIENTOS VEINTIDÓS LEMPIRAS CON 75/100"), número de cheque / transferencia, banco y cuenta del beneficiario.
+- Concepto: descripción del gasto, proyecto, línea presupuestaria (la cuenta contable de la orden) y la partida contable: el gasto al debe y Bancos al haber, con sus totales.
+- Firmas en cuadro: Elaborado por, Revisado por (Contabilidad) y Autorizado por (Administrador / Coordinador) con las personas del flujo de la orden, y Recibí conforme con el nombre y el DNI o RTN del beneficiario.
+- Lo que el sistema no guarda (número de cuenta del proyecto, la cuenta del banco en el haber…) se escribe en pantalla, y cualquier dato se puede cambiar antes de imprimir; los totales del debe y el haber se suman solos y "Descargar PDF" lleva lo escrito.
+- Nueva función `montoEnLetras()` para montos en letras.
+- Formato de muestra: comprobante de pago.
+
 ## 1.49.0 — 2026-12-07
 **Formato de control de combustible de vehículo**
 - Gastos de viaje: los anticipos de viaje tienen un botón **Control de combustible** junto al Memorándum. Abre el formato del donante, en hoja horizontal, con el encabezado y pie de los demás documentos.
