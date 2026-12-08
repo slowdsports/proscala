@@ -126,6 +126,7 @@ try {
         ['34 RRHH - Memorándum de vacaciones',            'vac',   $ids['vac'],      'memo=1'],
         ['35 Gastos - Control de combustible de vehículo', 'ccv',  $ids['gv_viaje']],
         ['36 Compras - Comprobante de pago',              'cp',    $ids['op']],
+        ['37 Gastos - Memorándum de liquidación de viáticos', 'sg', $ids['sg_liq'],   'memo=1'],
     ];
 
     $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'proscala_formatos_' . uniqid();

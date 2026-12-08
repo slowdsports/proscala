@@ -11,6 +11,13 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.51.0 — 2026-12-07
+**Memorándum de liquidación de viáticos**
+- El memorándum de la liquidación de un anticipo de viaje (Gastos / Solicitud de gastos → Memorándum) sigue el formato del donante: *Memorándum de liquidación de viáticos*, asunto "Entrega de liquidación de viáticos", sin saludo, y el texto "En referencia al memorándum <anticipo> de fecha <…>, mediante el cual se solicitó la asignación de viáticos correspondientes a la gira realizada en <destino> del <…> al <…>, para presentar informe correspondiente de la liquidación de <persona>. Se adjunta la liquidación de viáticos, factura original e informe de liquidación."
+- Como en los demás memorándums, todo se puede cambiar en pantalla antes de imprimir o descargar.
+- El memorándum de la solicitud de gastos sin anticipo y de la liquidación de un anticipo para compra no cambia.
+- Formato de muestra: memorándum de liquidación de viáticos.
+
 ## 1.50.0 — 2026-12-07
 **Comprobante de pago de las órdenes de pago**
 - Orden de Pago: botón **Comprobante de pago** junto al Memorándum. Abre el formato del donante (voucher o comprobante de pago) con el encabezado y pie de los demás documentos.

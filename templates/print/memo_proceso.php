@@ -21,7 +21,8 @@ $rango = fn($a, $b) => 'del ' . fmtFecha($a) . ' al ' . fmtFecha($b);
 
 // Por documento: $m = [tipo legible, fila del documento, fecha del documento, cuerpo (párrafos)].
 // El anticipo de viáticos llena además $viaticos (cuadro de datos) y $filasViaticos (tabla de montos).
-$m = $viaticos = null; $filasViaticos = [];
+$m = $viaticos = $asuntoMemo = null; $filasViaticos = [];
+$saludoMemo = 'Reciba un cordial y respetuoso saludo.';   // '' = sin saludo (memorándum de liquidación de viáticos)
 switch ($tipo) {
     case 'sc':
         $r = $fila("SELECT sc.*, CONCAT(e.nombre,' ',e.apellidos) AS persona, e.cargo AS persona_cargo, p.codigo AS proy_codigo, p.nombre AS proy_nombre,
@@ -122,10 +123,30 @@ switch ($tipo) {
 
     case 'sg':
         $r = $fila("SELECT sg.*, " . SQL_BENEFICIARIO_GASTO . " AS persona, IF(sg.proveedor_id IS NULL, e.cargo, 'Consultor') AS persona_cargo,
-            p.codigo AS proy_codigo, p.nombre AS proy_nombre, gv.numero AS gv_numero, gv.viaticos_anticipados, gv.tipo AS gv_tipo
+            p.codigo AS proy_codigo, p.nombre AS proy_nombre, gv.numero AS gv_numero, gv.viaticos_anticipados, gv.tipo AS gv_tipo,
+            gv.destino AS gv_destino, gv.fecha_salida AS gv_salida, gv.fecha_regreso AS gv_regreso, DATE(gv.created_at) AS gv_creado
             FROM solicitud_gastos sg " . joinBeneficiarioGasto('sg') . " LEFT JOIN proyectos p ON sg.proyecto_id = p.id
             LEFT JOIN gastos_viaje gv ON sg.viaje_id = gv.id WHERE sg.id = ?");
         if (!$r) break;
+        if ($r['gv_numero'] && $r['gv_tipo'] !== 'compra') {
+            // ── Memorándum de liquidación de viáticos (formato del donante): entrega la liquidación
+            //    en referencia al memorándum de solicitud del anticipo; sin saludo ni cuadro ──
+            $fLarga = fn(string $f) => (int)date('j', strtotime($f)) . ' de ' . mb_strtolower(nombreMes((int)date('n', strtotime($f)))) . ' de ' . date('Y', strtotime($f));
+            $s1 = strtotime($r['gv_salida']); $s2 = strtotime($r['gv_regreso']);
+            $gira = $r['gv_salida'] === $r['gv_regreso'] ? 'el ' . $fLarga($r['gv_salida'])
+                : (date('Y-m', $s1) === date('Y-m', $s2) ? 'del ' . (int)date('j', $s1) . ' al ' . $fLarga($r['gv_regreso'])
+                : 'del ' . (date('Y', $s1) === date('Y', $s2) ? (int)date('j', $s1) . ' de ' . mb_strtolower(nombreMes((int)date('n', $s1))) : $fLarga($r['gv_salida']))
+                  . ' al ' . $fLarga($r['gv_regreso']));
+            $asuntoMemo = 'Entrega de liquidación de viáticos';
+            $saludoMemo = '';
+            $m = ['Liquidación de Viáticos', $r, $r['fecha'], [
+                "En referencia al memorándum {$r['gv_numero']} de fecha " . $fLarga($r['gv_creado'] ?: $r['gv_salida'])
+                . ", mediante el cual se solicitó la asignación de viáticos correspondientes a la gira realizada en {$r['gv_destino']} $gira"
+                . ", para presentar informe correspondiente de la liquidación de {$r['persona']}.",
+                'Se adjunta la liquidación de viáticos, factura original e informe de liquidación.',
+            ]];
+            break;
+        }
         $parrafos = $r['gv_numero']
             ? ["Por este medio presento la Liquidación de Gastos N° {$r['numero']} del anticipo N° {$r['gv_numero']}" . $proy($r)
                . ", por un total de gastos de " . lps($r['monto_total']) . " frente a un anticipo recibido de " . lps($r['viaticos_anticipados']) . '.',
@@ -241,8 +262,8 @@ $memoDef = [
     'para'   => $paraTexto,
     'de'     => $deNombre . ($deCargo ? "\n$deCargo" : ''),
     'fecha'  => $hoy->format('j') . ' de ' . $mesesMemo[(int)$hoy->format('n') - 1] . ' de ' . $hoy->format('Y'),
-    'asunto' => $viaticos ? "Solicitud de viáticos — gira a {$r['destino']}" : "$docTipo N° {$r['numero']}",
-    'saludo' => 'Reciba un cordial y respetuoso saludo.',
+    'asunto' => $asuntoMemo ?? ($viaticos ? "Solicitud de viáticos — gira a {$r['destino']}" : "$docTipo N° {$r['numero']}"),
+    'saludo' => $saludoMemo,
     'cuerpo' => implode("\n\n", array_filter($parrafos, fn($p) => trim($p) !== '')),
 ];
 foreach ($viaticos ?? [] as [$clave, , $valor]) $memoDef[$clave] = $valor;
@@ -279,7 +300,9 @@ $lbl = 'font-weight:800;width:80px;padding:4px 12px 4px 0;vertical-align:top;col
 
     <hr class="letter-separator">
 
+    <?php if ($memo['saludo'] !== ''): ?>
     <div class="memo-saludo" <?= $ed('saludo') ?>><?= $e($memo['saludo']) ?></div>
+    <?php endif; ?>
 
     <?php if ($viaticos): ?>
     <div class="memo-cuadro">
