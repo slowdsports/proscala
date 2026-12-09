@@ -11,6 +11,13 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.59.0 — 2026-12-09
+**Comprobante de pago con la copia del cheque o de la transferencia adjunta**
+- El **Comprobante de pago** ya no deja el espacio en blanco para pegar la copia del cheque o del comprobante de transferencia: usa los **documentos adjuntos de la orden de pago** como hojas siguientes.
+  - Cada foto o imagen adjunta sale en su propia hoja, al imprimir y al descargar el PDF.
+  - Los adjuntos en PDF se agregan con sus páginas al usar **Descargar PDF**; en pantalla se ven debajo del comprobante. Si un PDF no se puede unir, la hoja lo avisa para imprimirlo aparte.
+  - Sin adjuntos, un aviso en pantalla indica subirlos en Documentos adjuntos de la orden de pago.
+
 ## 1.58.2 — 2026-12-09
 **Cargos reales en las firmas de la Orden de Compra**
 - Corregido: las firmas de la **Orden de Compra** mostraban cargos fijos (Asistente administrativo, Contabilidad, Administrador / Coordinador / Director). Ahora cada firma lleva el **cargo registrado en la ficha del empleado** que hizo ese paso. Si el paso está pendiente o el empleado no tiene cargo, queda el cargo del formato.

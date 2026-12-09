@@ -185,25 +185,101 @@ function eliminarAdjuntosDe(PDO $pdo, string $tabla, int $id): void {
 function fotosParaImprimir(PDO $pdo, string $modulo, int $id, string $seccion, int $lado = 1400): array {
     $fotos = [];
     foreach (adjuntosPanel($pdo, $modulo, $id, $seccion) as $a) {
-        $ruta = rutaAdjunto($a);
-        if (!in_array($a['mime'], ADJUNTOS_IMAGENES, true) || !is_file($ruta)) continue;
-        $datos = null; $mime = $a['mime'];
-        $info = @getimagesize($ruta);
-        if ($info && max($info[0], $info[1]) > $lado && function_exists('imagecreatetruecolor') && $mime !== 'image/gif') {
-            $img = @imagecreatefromstring((string)file_get_contents($ruta));
-            if ($img) {
-                $k = $lado / max($info[0], $info[1]);
-                $red = imagecreatetruecolor((int)round($info[0] * $k), (int)round($info[1] * $k));
-                imagefill($red, 0, 0, imagecolorallocate($red, 255, 255, 255));
-                imagecopyresampled($red, $img, 0, 0, 0, 0, imagesx($red), imagesy($red), $info[0], $info[1]);
-                ob_start(); imagejpeg($red, null, 82); $datos = ob_get_clean(); $mime = 'image/jpeg';
-                imagedestroy($img); imagedestroy($red);
-            }
-        }
-        $datos ??= (string)file_get_contents($ruta);
-        $fotos[] = ['src' => "data:$mime;base64," . base64_encode($datos), 'nombre' => $a['nombre']];
+        if ($src = imagenParaImprimir($a, $lado)) $fotos[] = ['src' => $src, 'nombre' => $a['nombre']];
     }
     return $fotos;
+}
+
+/** Un adjunto de imagen como data URI para imprimir (reducido a $lado px con GD), o null si no es imagen o no está. */
+function imagenParaImprimir(array $a, int $lado = 1400): ?string {
+    $ruta = rutaAdjunto($a);
+    if (!in_array($a['mime'], ADJUNTOS_IMAGENES, true) || !is_file($ruta)) return null;
+    $datos = null; $mime = $a['mime'];
+    $info = @getimagesize($ruta);
+    if ($info && max($info[0], $info[1]) > $lado && function_exists('imagecreatetruecolor') && $mime !== 'image/gif') {
+        $img = @imagecreatefromstring((string)file_get_contents($ruta));
+        if ($img) {
+            $k = $lado / max($info[0], $info[1]);
+            $red = imagecreatetruecolor((int)round($info[0] * $k), (int)round($info[1] * $k));
+            imagefill($red, 0, 0, imagecolorallocate($red, 255, 255, 255));
+            imagecopyresampled($red, $img, 0, 0, 0, 0, imagesx($red), imagesy($red), $info[0], $info[1]);
+            ob_start(); imagejpeg($red, null, 82); $datos = ob_get_clean(); $mime = 'image/jpeg';
+            imagedestroy($img); imagedestroy($red);
+        }
+    }
+    $datos ??= (string)file_get_contents($ruta);
+    return "data:$mime;base64," . base64_encode($datos);
+}
+
+/**
+ * Documentos adjuntos de un proceso para agregarlos como hojas de su documento impreso: las
+ * imágenes como data URI (van dentro de la hoja) y los PDF con su ruta, para unirlos al PDF
+ * descargado (unirPdfs); los demás tipos (Word, Excel, XML) no se imprimen. 'legible': el PDF se
+ * puede unir (el lector gratuito de FPDI no abre algunos PDF con compresión moderna).
+ * [['nombre', 'id', 'src' => data URI|null, 'pdf' => ruta|null, 'legible' => bool], …]
+ */
+function adjuntosParaImprimir(PDO $pdo, string $modulo, int $id): array {
+    $lista = [];
+    foreach (adjuntosPanel($pdo, $modulo, $id) as $a) {
+        $ruta = rutaAdjunto($a);
+        if ($a['mime'] === 'application/pdf' && is_file($ruta)) {
+            $lista[] = ['nombre' => $a['nombre'], 'id' => (int)$a['id'], 'src' => null, 'pdf' => $ruta, 'legible' => pdfLegible($ruta)];
+        } elseif ($src = imagenParaImprimir($a, 1800)) {
+            $lista[] = ['nombre' => $a['nombre'], 'id' => (int)$a['id'], 'src' => $src, 'pdf' => null, 'legible' => true];
+        }
+    }
+    return $lista;
+}
+
+/** Carpeta temporal de mPDF (la de vendor puede no tener permiso de escritura). */
+function mpdfTempDir(): string {
+    require_once dirname(__DIR__) . '/vendor/autoload.php';
+    $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'proscala_mpdf';
+    if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
+    return $tmp;
+}
+
+/** ¿Puede mPDF/FPDI leer las páginas de este PDF para unirlo a otro? */
+function pdfLegible(string $ruta): bool {
+    $tmp = mpdfTempDir();   // antes del new: carga el autoload de mPDF
+    try { return (new \Mpdf\Mpdf(['tempDir' => $tmp]))->setSourceFile($ruta) > 0; }
+    catch (\Throwable $e) { return false; }
+}
+
+/**
+ * Une al final de $pdf las páginas de los PDF $anexos (cada una en su tamaño), con mPDF/FPDI.
+ * Devuelve los anexos que no se pudieron unir; si falla el propio $pdf, lo deja como estaba y
+ * los devuelve todos.
+ */
+function unirPdfs(string $pdf, array $anexos): array {
+    if (!$anexos) return [];
+    $fallidos = [];
+    $tmp = mpdfTempDir();   // antes del new: carga el autoload de mPDF
+    try {
+        $m = new \Mpdf\Mpdf(['tempDir' => $tmp, 'format' => 'A4']);
+        $agregar = function (string $archivo) use ($m) {
+            $n = $m->setSourceFile($archivo);
+            for ($p = 1; $p <= $n; $p++) {
+                $tpl = $m->importPage($p);
+                $t   = $m->getTemplateSize($tpl);
+                $m->AddPageByArray(['orientation' => $t['width'] > $t['height'] ? 'L' : 'P', 'sheet-size' => [$t['width'], $t['height']],
+                                    'margin-left' => 0, 'margin-right' => 0, 'margin-top' => 0, 'margin-bottom' => 0]);
+                $m->useTemplate($tpl, 0, 0, $t['width'], $t['height']);
+            }
+        };
+        $agregar($pdf);
+        foreach ($anexos as $a) {
+            // Se prueba aparte: un anexo ilegible no debe dejar páginas a medias
+            if (!pdfLegible($a)) { $fallidos[] = $a; continue; }
+            $agregar($a);
+        }
+        $unido = $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
+        unset($m, $agregar); gc_collect_cycles();   // suelta $pdf (en Windows no se puede escribir abierto)
+        if ($unido === '' || file_put_contents($pdf, $unido) === false) return $anexos;
+        return $fallidos;
+    } catch (\Throwable $e) {
+        return $anexos;
+    }
 }
 
 function tamanoLegible(int $bytes): string {

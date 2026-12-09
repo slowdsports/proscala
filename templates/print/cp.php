@@ -1,11 +1,13 @@
 <?php
 // ── Comprobante de pago (formato del donante "Voucher o comprobante de pago") ──
-// Plantilla de impresión (print.php?tipo=cp&id=<orden de pago>): arriba el espacio para la copia
-// del cheque o de la transferencia; luego lugar y fecha, beneficiario, monto y valor en letras,
-// cuentas, concepto con la partida contable (debe / haber) y las firmas Elaborado / Revisado /
-// Autorizado / Recibí conforme. Sale con los datos de la orden de pago; lo que el sistema no guarda
-// (cuenta bancaria del proyecto, línea presupuestaria, cuenta del banco en el haber…) se escribe en
-// pantalla, y "Descargar PDF" envía todo lo escrito (POST cp_*), como en el memorándum.
+// Plantilla de impresión (print.php?tipo=cp&id=<orden de pago>): lugar y fecha, beneficiario, monto
+// y valor en letras, cuentas, concepto con la partida contable (debe / haber) y las firmas Elaborado /
+// Revisado / Autorizado / Recibí conforme. Sale con los datos de la orden de pago; lo que el sistema
+// no guarda (cuenta bancaria del proyecto, línea presupuestaria, cuenta del banco en el haber…) se
+// escribe en pantalla, y "Descargar PDF" envía todo lo escrito (POST cp_*), como en el memorándum.
+// En las hojas siguientes, los documentos adjuntos de la orden de pago (copia del cheque o del
+// comprobante de transferencia): cada imagen en su hoja; los PDF se unen al descargar el PDF
+// (pdf_download.php, $pdfAnexos) y en pantalla se ven aparte.
 
 $s = $pdo->prepare("SELECT op.*, pr.codigo AS proy_codigo, pr.nombre AS proy_nombre,
     cc.codigo AS cuenta_codigo, cc.nombre AS cuenta_nombre,
@@ -76,7 +78,15 @@ if ($v['monto'] !== $def['monto'] && $v['letras'] === $def['letras']) $v['letras
 $totDebe = $totHaber = 0.0;
 for ($i = 0; $i < CP_PARTIDAS; $i++) { $totDebe += $num($v["p{$i}_debe"]); $totHaber += $num($v["p{$i}_haber"]); }
 
+// Documentos adjuntos de la orden de pago: imágenes (una hoja cada una) y PDF (se unen al descargar)
+$anexos     = adjuntosParaImprimir($pdo, 'compras_pago.php', $id);
+$anexosImg  = array_values(array_filter($anexos, fn($a) => $a['src']));
+$anexosPdf  = array_values(array_filter($anexos, fn($a) => $a['pdf']));
+$pdfAnexos  = array_column(array_filter($anexosPdf, fn($a) => $a['legible']), 'pdf');   // pdf_download.php
+$pdfIlegibles = array_values(array_filter($anexosPdf, fn($a) => !$a['legible']));
+
 require __DIR__ . '/_inicio.php';
+if ($anexosImg || $pdfIlegibles) echo '<div id="all-pages">';
 require __DIR__ . '/_pagina_inicio.php';
 $ed = fn(string $k, string $extra = '') => "class=\"memo-edit\" contenteditable=\"true\" data-campo=\"$k\"$extra";
 $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
@@ -87,8 +97,12 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
 .meta-section { padding-top:8px; padding-bottom:8px; }
 .section-head { padding-top:5px; padding-bottom:5px; }
 .doc-footer { margin-top:8px; }
-.cp-copia { margin:10px 28px 0; height:52mm; border:1.5px dashed #cbd5e1; border-radius:8px; display:flex; align-items:center; justify-content:center;
-  color:#94a3b8; font-size:8pt; letter-spacing:.06em; text-transform:uppercase; background:#fcfdfe; }
+.cp-anexo { padding:12px 28px 0; text-align:center; }
+.cp-anexo img { max-width:100%; max-height:215mm; object-fit:contain; border:1px solid #e2e8f0; border-radius:4px; }
+.cp-anexo .n { font-size:7pt; color:#64748b; margin-top:4px; }
+.cp-pdf-vista { width:210mm; margin:24px auto 0; background:#fff; box-shadow:0 4px 30px rgba(0,0,0,.18); }
+.cp-pdf-vista .t { padding:8px 14px; font-size:8.5pt; color:#374151; border-bottom:1px solid #e2e8f0; }
+.cp-pdf-vista iframe { width:100%; height:270mm; border:0; display:block; }
 .cp-campos { width:100%; border-collapse:collapse; font-size:9pt; }
 .cp-campos td { padding:3px 0; vertical-align:top; }
 .cp-campos td.l { width:150px; padding-right:12px; font-size:7pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; padding-top:6px; }
@@ -102,9 +116,9 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
 .cp-firmas tr.firma td { height:46px; }
 </style>
 
-  <div class="no-print memo-aviso">✎ Puede escribir o cambiar cualquier dato del comprobante (cuenta del proyecto, línea presupuestaria, partida contable, firmas…) antes de imprimir o descargar. Los totales del debe y el haber se suman solos.</div>
-
-  <div class="cp-copia">Espacio para la copia del cheque o del comprobante de transferencia</div>
+  <div class="no-print memo-aviso">✎ Puede escribir o cambiar cualquier dato del comprobante (cuenta del proyecto, línea presupuestaria, partida contable, firmas…) antes de imprimir o descargar. Los totales del debe y el haber se suman solos.
+    <?php if (!$anexos): ?><br>📎 La orden de pago no tiene adjunta la copia del cheque o del comprobante de transferencia: súbala en <strong>Documentos adjuntos</strong> de la orden de pago y saldrá en la hoja siguiente.
+    <?php elseif ($pdfAnexos): ?><br>📎 <?= count($pdfAnexos) === 1 ? 'El adjunto en PDF se agrega' : 'Los adjuntos en PDF se agregan' ?> como hojas siguientes al usar <strong>Descargar PDF</strong> (abajo se ve<?= count($pdfAnexos) === 1 ? '' : 'n' ?> en pantalla).<?php endif; ?></div>
 
   <div class="meta-section" style="margin-top:10px;border-top:1px solid #e2e8f0">
     <div style="display:grid;grid-template-columns:1fr 190px;gap:20px;align-items:start">
@@ -168,6 +182,31 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
   </div>
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>
+
+<?php
+// Hojas siguientes: cada imagen adjunta; un PDF que no se puede unir, con el aviso para imprimirlo aparte
+$title = 'COPIA DEL CHEQUE / COMPROBANTE DE TRANSFERENCIA';
+foreach ($anexosImg as $a):
+  require __DIR__ . '/_pagina_inicio.php'; ?>
+  <div class="section-head">Documento adjunto de la orden de pago <?= htmlspecialchars($doc['numero']) ?></div>
+  <div class="cp-anexo">
+    <img src="<?= $a['src'] ?>" alt="">
+    <div class="n"><?= htmlspecialchars($a['nombre']) ?></div>
+  </div>
+<?php require __DIR__ . '/_pagina_fin.php'; endforeach;
+foreach ($pdfIlegibles as $a):
+  require __DIR__ . '/_pagina_inicio.php'; ?>
+  <div class="section-head">Documento adjunto de la orden de pago <?= htmlspecialchars($doc['numero']) ?></div>
+  <div style="padding:16px 28px;font-size:9pt;color:#374151">El documento adjunto <strong><?= htmlspecialchars($a['nombre']) ?></strong> (PDF) no se pudo incorporar a este comprobante. Imprímalo aparte desde los Documentos adjuntos de la orden de pago.</div>
+<?php require __DIR__ . '/_pagina_fin.php'; endforeach; ?>
+<?php if ($anexosImg || $pdfIlegibles): ?></div><!-- #all-pages comprobante + adjuntos --><?php endif; ?>
+
+<?php foreach ($anexosPdf as $a): ?>
+<div class="cp-pdf-vista no-print">
+  <div class="t">📎 <?= htmlspecialchars($a['nombre']) ?> — <?= $a['legible'] ? 'se agrega como hojas siguientes al usar <strong>Descargar PDF</strong>.' : 'no se puede unir al PDF: imprímalo aparte.' ?></div>
+  <iframe src="<?= BASE_URL ?>adjuntos.php?action=ver&amp;id=<?= $a['id'] ?>" title="<?= htmlspecialchars($a['nombre']) ?>"></iframe>
+</div>
+<?php endforeach; ?>
 <script>
 (function () {
   var num = function (t) { t = (t || '').replace(/[,\sL]/g, '').replace(/^\./, ''); return t !== '' && !isNaN(t) ? parseFloat(t) : 0; };

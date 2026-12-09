@@ -120,6 +120,10 @@ if (!file_exists($tmpPdf) || filesize($tmpPdf) === 0) {
       . '(usa Ctrl+P o el botón del navegador para guardar como PDF)</p>');
 }
 
+// ── Documentos adjuntos en PDF de la plantilla (cp.php: copia del cheque / transferencia) ──
+// Van como hojas siguientes; si no se pueden unir, el PDF sale sin ellos (la plantilla ya lo avisa).
+if (!empty($pdfAnexos)) unirPdfs($tmpPdf, $pdfAnexos);
+
 // ── Nombre del archivo ────────────────────────────────────────────
 $docNum  = preg_replace('/[^\w\-]/', '_', "$tipo-$id");
 $empSlug = '';
