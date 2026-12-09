@@ -567,7 +567,9 @@ function requireLogin() {
 
     // Impresión / descarga de documentos (pdf_download.php incluye print.php: se registra una vez)
     static $impresionRegistrada = false;
-    if (!$impresionRegistrada && in_array($script, ['print.php', 'pdf_download.php'], true)) {
+    // (no el autoguardado de lo escrito en pantalla: print.php, guardar_impreso / descartar_impreso)
+    if (!$impresionRegistrada && in_array($script, ['print.php', 'pdf_download.php'], true)
+        && !($esPost && in_array($_POST['_action'] ?? '', ['guardar_impreso', 'descartar_impreso'], true))) {
         $impresionRegistrada = true;
         registrarEvento($GLOBALS['pdo'], $script === 'pdf_download.php' ? 'DESCARGAR_PDF' : 'IMPRIMIR', [
             'tabla' => $_GET['tipo'] ?? null, 'registro_id' => (int)($_GET['id'] ?? 0) ?: null,

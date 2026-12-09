@@ -1,6 +1,53 @@
 <?php
 // Funciones de las plantillas de impresión (firmas, distribución por proyecto)
 
+// ── Cambios escritos en pantalla en los documentos editables ─────────
+// memo_proceso.php (memo_*), cp.php (cp_*), co.php (co_*), ccv.php (ccv_*): lo que el usuario cambia
+// se guarda solo (_fin.php → print.php, _action=guardar_impreso) como JSON {campo: texto} en
+// impresos_editados, uno por documento (tipo, id y variante: el memorándum aparte). Solo van los
+// campos que el usuario tocó: los demás siguen saliendo de los datos del proceso. Al abrir el
+// documento, print.php los pasa a la plantilla como si los hubiera enviado "Descargar PDF".
+const IMPRESO_MAX_BYTES = 512 * 1024;
+const IMPRESO_MAX_CAMPOS = 400;
+
+/** Variante del documento: el memorándum (?memo=1) se guarda aparte del documento. */
+function varianteImpreso(): string {
+    return ($_GET['memo'] ?? '') === '1' ? 'memo' : '';
+}
+
+/** Campos guardados del documento ([campo => texto]), o [] (también si la tabla aún no existe). */
+function impresoGuardado(PDO $pdo, string $tipo, int $id): array {
+    try {
+        $s = $pdo->prepare("SELECT datos FROM impresos_editados WHERE tipo = ? AND registro_id = ? AND variante = ?");
+        $s->execute([$tipo, $id, varianteImpreso()]);
+        $d = json_decode((string)$s->fetchColumn(), true);
+        return is_array($d) ? array_filter($d, 'is_string') : [];
+    } catch (PDOException $e) {
+        return [];   // falta actualizar_bd.php: el documento se abre sin lo guardado
+    }
+}
+
+/** Guarda los campos del documento (JSON del navegador). null si se guardó; si no, el motivo. */
+function guardarImpreso(PDO $pdo, string $tipo, int $id, string $json): ?string {
+    if (strlen($json) > IMPRESO_MAX_BYTES) return 'Los cambios son demasiado grandes para guardarse.';
+    $d = json_decode($json, true);
+    if (!is_array($d) || count($d) > IMPRESO_MAX_CAMPOS) return 'Cambios no válidos.';
+    $campos = [];
+    foreach ($d as $k => $v) {
+        if (!is_string($k) || !preg_match('/^(memo|cp|co|ccv)_[A-Za-z0-9_]{1,60}$/', $k) || !is_string($v)) continue;
+        $campos[$k] = mb_substr(str_replace("\r", '', $v), 0, 8000);
+    }
+    $pdo->prepare("INSERT INTO impresos_editados (tipo, registro_id, variante, datos, usuario_id) VALUES (?,?,?,?,?)
+                   ON DUPLICATE KEY UPDATE datos = VALUES(datos), usuario_id = VALUES(usuario_id)")
+        ->execute([$tipo, $id, varianteImpreso(), json_encode($campos, JSON_UNESCAPED_UNICODE), $_SESSION['usuario_id'] ?? null]);
+    return null;
+}
+
+/** Quita lo guardado: el documento vuelve a salir con los datos del proceso. */
+function descartarImpreso(PDO $pdo, string $tipo, int $id): void {
+    $pdo->prepare("DELETE FROM impresos_editados WHERE tipo = ? AND registro_id = ? AND variante = ?")->execute([$tipo, $id, varianteImpreso()]);
+}
+
 // Firma #1 de anticipos y liquidaciones guardada en el documento (firmante1_id); las firmas
 // Revisado / Autorizado las pone firmasFlujo con las personas reales del flujo
 function firmante1Documento(PDO $pdo, array $fBase, int $firmante1Id): array {

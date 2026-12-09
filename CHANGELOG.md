@@ -11,6 +11,14 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.61.0 — 2026-12-09
+**Los documentos editables guardan solos lo escrito en pantalla**
+- En los documentos que se pueden modificar antes de imprimir (**memorándums** de los procesos, **comprobante de pago**, **resumen de cotizaciones** y **control de combustible**), lo que se escribe se guarda solo, menos de un segundo después de cada cambio, sin botón de guardar. Al volver a abrir el documento (cualquier usuario), sale con esos cambios, y también al descargar el PDF.
+- Se guardan solo los campos que se cambiaron; los demás siguen saliendo de los datos del proceso.
+- En la barra inferior se ve el estado (*Guardando…*, *✓ Cambios guardados*) y el botón **↺ Restaurar original**, que quita lo guardado.
+- Los cambios se guardan como JSON por documento en la tabla nueva `impresos_editados`. El autoguardado no se anota en la bitácora como impresión.
+- Requiere ejecutar `actualizar_bd.php` (tabla nueva).
+
 ## 1.60.0 — 2026-12-09
 **Cuenta bancaria del proyecto y número de transferencia en el comprobante de pago**
 - **Proyectos / Donantes**: campo nuevo **No. de cuenta bancaria del proyecto**. Sale en la tarjeta del proyecto y llena el campo **No. cuenta del proyecto** del comprobante de pago de las órdenes de pago de ese proyecto.

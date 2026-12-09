@@ -379,6 +379,9 @@ table.items tfoot tr:last-child td {
 .btn-print:disabled { opacity: .6; cursor: not-allowed; transform: none; }
 .btn-print.primary { background: #1B6BA8; color: #fff; }
 .btn-print.secondary { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+.impreso-estado { align-self: center; font-size: 8.5pt; color: #475569; background: rgba(255,255,255,.92); padding: 4px 10px; border-radius: 6px; }
+.impreso-estado:empty { display: none; }
+.impreso-estado.error { color: #b91c1c; }
 
 /* ── Letter format (constancias / RRHH) ──────────────────────── */
 .letter-body { padding: 26px 42px; flex: 1; }
@@ -439,6 +442,12 @@ table.items tfoot tr:last-child td {
 
 <!-- Screen-only toolbar -->
 <div class="print-toolbar no-print" id="toolbar">
+  <?php if (!empty($esMemoProceso) || !empty($docEditable)): ?>
+  <!-- Lo escrito se guarda solo (_fin.php); "Restaurar original" quita lo guardado -->
+  <span id="impreso-estado" class="impreso-estado"><?= !empty($impresoCampos) ? '✓ Con cambios guardados' : '' ?></span>
+  <button type="button" class="btn-print secondary" id="impreso-restaurar" style="<?= empty($impresoCampos) ? 'display:none' : '' ?>"
+          title="Quitar los cambios guardados y volver a los datos del proceso">↺ Restaurar original</button>
+  <?php endif; ?>
   <button class="btn-print secondary" onclick="window.close()">✕ Cerrar</button>
   <?php if (!empty($esMemoProceso) || !empty($docEditable)): ?>
   <!-- Documento editable en pantalla (memorándum de un proceso, control de combustible): el PDF lleva

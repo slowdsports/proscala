@@ -10,7 +10,7 @@
 const VENTANA_ENVIO_DUPLICADO = 10;
 // Peticiones POST que solo consultan o que se repiten a propósito
 const ENVIOS_SIN_CONTROL = ['sesion.php', 'notificaciones.php', 'buscar.php', 'exportar_excel.php', 'borradores.php'];
-const ACCIONES_SIN_CONTROL = ['calcular', 'items_sc', 'get_co_data', 'conexion'];
+const ACCIONES_SIN_CONTROL = ['calcular', 'items_sc', 'get_co_data', 'conexion', 'guardar_impreso', 'descartar_impreso'];
 
 /** Huella del envío: módulo, campos (sin el token de seguridad), archivos adjuntos y cuerpo JSON. */
 function huellaEnvio(string $script): string {

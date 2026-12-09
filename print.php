@@ -43,4 +43,21 @@ $doc = $detalle = [];
 $title = $subtitle = $docNum = '';
 
 require_once __DIR__ . '/templates/print/_funciones.php';
+
+// Documentos editables: cambios escritos en pantalla, guardados solos mientras se escribe (_fin.php)
+$accionImpreso = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['_action'] ?? '') : '';
+if (in_array($accionImpreso, ['guardar_impreso', 'descartar_impreso'], true)) {
+    verifyCsrf();
+    $GLOBALS['_bitacora_explicita'] = true;   // el autoguardado no va a la bitácora
+    if ($accionImpreso === 'descartar_impreso') { descartarImpreso($pdo, $tipo, $id); jsonOk([], 'Se restauró el documento original.'); }
+    if ($motivo = guardarImpreso($pdo, $tipo, $id, (string)($_POST['datos'] ?? ''))) jsonErr($motivo);
+    jsonOk(['guardado' => date('c')], 'Cambios guardados.');
+}
+// Al abrir el documento (o descargarlo sin lo escrito en pantalla): lo guardado, como si se hubiera enviado
+$impresoCampos = [];
+if (!preg_grep('/^(memo|cp|co|ccv)_/', array_keys($_POST))) {
+    $impresoCampos = impresoGuardado($pdo, $tipo, $id);
+    $_POST = $impresoCampos + $_POST;
+}
+
 require __DIR__ . '/templates/print/' . $plantilla . '.php';

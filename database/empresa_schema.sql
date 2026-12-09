@@ -423,6 +423,17 @@ CREATE TABLE `historial_salarial` (
   KEY `empleado_id` (`empleado_id`),
   CONSTRAINT `historial_salarial_ibfk_1` FOREIGN KEY (`empleado_id`) REFERENCES `empleados` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `impresos_editados` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tipo` varchar(20) NOT NULL,
+  `registro_id` int(11) NOT NULL,
+  `variante` varchar(20) NOT NULL DEFAULT '',
+  `datos` mediumtext NOT NULL,
+  `usuario_id` int(11) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_impreso` (`tipo`,`registro_id`,`variante`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `liquidaciones` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `numero` varchar(20) NOT NULL,

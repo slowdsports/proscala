@@ -85,6 +85,79 @@ const style = document.createElement('style');
 style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
 document.head.appendChild(style);
 
+<?php if (!empty($esMemoProceso) || !empty($docEditable)): ?>
+// ── Documento editable: lo escrito se guarda solo (print.php → impresos_editados) ──────
+// Los campos se leen con el mismo "submit" de la plantilla que llena el formulario de Descargar PDF
+// (un submit disparado así no envía el formulario). Solo se guardan los campos que el usuario
+// cambió (o ya tenía guardados): los demás siguen saliendo de los datos del proceso.
+(function () {
+  const form = document.getElementById('memo-form');
+  const estado = document.getElementById('impreso-estado');
+  const restaurar = document.getElementById('impreso-restaurar');
+  if (!form || !estado || location.protocol === 'file:') return;
+  const url = location.pathname + location.search;
+  const token = <?= json_encode(csrfToken()) ?>;
+  const leer = () => {
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const d = {};
+    new FormData(form).forEach((v, k) => { if (/^(memo|cp|co|ccv)_/.test(k)) d[k] = String(v); });
+    return d;
+  };
+  const inicial = leer();
+  const tocados = new Set(<?= json_encode(array_keys($impresoCampos ?? [])) ?>);
+  let ultimo = null, temporizador = null, enCurso = false, pendiente = false;
+  const aviso = (t, error) => { estado.textContent = t; estado.classList.toggle('error', !!error); };
+  const datos = () => {
+    const actual = leer(), cambios = {};
+    Object.keys(actual).forEach(k => { if (tocados.has(k) || actual[k] !== inicial[k]) { tocados.add(k); cambios[k] = actual[k]; } });
+    return JSON.stringify(cambios);
+  };
+  const cuerpo = (accion, json) => {
+    const fd = new FormData();
+    fd.append('_action', accion); fd.append('csrf_token', token);
+    if (json !== undefined) fd.append('datos', json);
+    return fd;
+  };
+  async function guardar() {
+    clearTimeout(temporizador); temporizador = null;
+    if (enCurso) { pendiente = true; return; }
+    const json = datos();
+    if (json === ultimo || (json === '{}' && ultimo === null && !tocados.size)) return;
+    enCurso = true; aviso('Guardando…');
+    try {
+      const r = await fetch(url, { method: 'POST', body: cuerpo('guardar_impreso', json), headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.success) throw new Error(j.message || 'No se pudo guardar.');
+      ultimo = json; aviso('✓ Cambios guardados'); restaurar.style.display = '';
+    } catch (e) {
+      aviso('⚠ ' + (e.message || 'No se pudieron guardar los cambios.'), true);
+    } finally {
+      enCurso = false;
+      if (pendiente) { pendiente = false; guardar(); }
+    }
+  }
+  const programar = () => { aviso('Cambios sin guardar…'); clearTimeout(temporizador); temporizador = setTimeout(guardar, 800); };
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('[data-campo]')) programar(); });
+  // Al salir o cambiar de pestaña con algo pendiente: se envía de inmediato
+  const alSalir = () => {
+    if (!temporizador) return;
+    clearTimeout(temporizador); temporizador = null;
+    const json = datos();
+    if (json !== ultimo) navigator.sendBeacon(url, cuerpo('guardar_impreso', json));
+  };
+  window.addEventListener('pagehide', alSalir);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') alSalir(); });
+  // Descargar PDF: lo pendiente se guarda también
+  form.addEventListener('submit', e => { if (e.isTrusted && temporizador) guardar(); });
+  restaurar.addEventListener('click', async () => {
+    if (!confirm('¿Quitar los cambios guardados de este documento y volver a los datos del proceso?')) return;
+    clearTimeout(temporizador); temporizador = null;
+    const r = await fetch(url, { method: 'POST', body: cuerpo('descartar_impreso'), headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+    if (r.ok) location.replace(url); else aviso('⚠ No se pudo restaurar el documento.', true);
+  });
+})();
+<?php endif; ?>
+
 // Auto-descarga cuando se llega desde pdf_download.php
 if (new URLSearchParams(location.search).get('auto') === '1') {
   window.addEventListener('load', () => setTimeout(downloadPdf, 400));
