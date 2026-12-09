@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.58.2 — 2026-12-09
+**Cargos reales en las firmas de la Orden de Compra**
+- Corregido: las firmas de la **Orden de Compra** mostraban cargos fijos (Asistente administrativo, Contabilidad, Administrador / Coordinador / Director). Ahora cada firma lleva el **cargo registrado en la ficha del empleado** que hizo ese paso. Si el paso está pendiente o el empleado no tiene cargo, queda el cargo del formato.
+
 ## 1.58.1 — 2026-12-08
 **Proceso completo de compra con los formatos nuevos**
 - Corregido: el **Proceso Completo** de la solicitud de compra seguía con el formato anterior. Ahora cada página (Solicitud de Compra, Orden de Compra y Orden de Pago) es la misma de su impresión individual, con el formato del donante, y cualquier cambio futuro a esos formatos se refleja también aquí.

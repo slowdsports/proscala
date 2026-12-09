@@ -16,7 +16,7 @@ function firmante1Documento(PDO $pdo, array $fBase, int $firmante1Id): array {
 // Firmas configuradas de un documento (tabla firmantes; ya no se editan desde el sistema)
 function loadFirmantes(PDO $pdo, string $doc): array {
     $s = $pdo->prepare("SELECT f.posicion, f.etiqueta,
-        CONCAT(e.nombre,' ',e.apellidos) AS emp_nombre
+        CONCAT(e.nombre,' ',e.apellidos) AS emp_nombre, e.cargo AS emp_cargo
         FROM firmantes f
         LEFT JOIN empleados e ON f.empleado_id = e.id
         WHERE f.documento = ? ORDER BY f.posicion");

@@ -282,12 +282,12 @@ function estadoFlujo(PDO $pdo, string $modulo, int $id): ?array {
 
     $nombre = "COALESCE(CONCAT(e.nombre,' ',e.apellidos), u.nombre)";
     $flujo  = ['id' => $id, 'estado' => $estado, 'creado' => null, 'revisado' => null, 'autorizado' => null, 'rechazado' => null];
-    $s = $pdo->prepare("SELECT r.usuario_id, $nombre AS nombre, r.created_at AS fecha, u.rol
+    $s = $pdo->prepare("SELECT r.usuario_id, $nombre AS nombre, e.cargo, r.created_at AS fecha, u.rol
         FROM registro_usuarios r JOIN usuarios u ON u.id = r.usuario_id LEFT JOIN empleados e ON e.id = u.empleado_id
         WHERE r.tabla = ? AND r.registro_id = ? AND r.participacion = 'creador' LIMIT 1");
     $s->execute([$tabla, $id]);
     $flujo['creado'] = $s->fetch() ?: null;
-    $s = $pdo->prepare("SELECT a.paso, a.usuario_id, $nombre AS nombre, a.created_at AS fecha, a.comentario
+    $s = $pdo->prepare("SELECT a.paso, a.usuario_id, $nombre AS nombre, e.cargo, a.created_at AS fecha, a.comentario
         FROM aprobaciones a JOIN usuarios u ON u.id = a.usuario_id LEFT JOIN empleados e ON e.id = u.empleado_id
         WHERE a.tabla = ? AND a.registro_id = ?");
     $s->execute([$tabla, $id]);
@@ -439,11 +439,15 @@ function firmasFlujo(PDO $pdo, array $firmas, string $modulo, int $id): array {
         $firmas[$i] = $firmas[$i] ?? ['posicion' => $i + 1, 'etiqueta' => '', 'emp_nombre' => ''];
         if ($i === 0) {
             if ($firmas[0]['etiqueta'] === '') $firmas[0]['etiqueta'] = $etiqueta;
-            if ($flujo['creado']) $firmas[0]['emp_nombre'] = $flujo['creado']['nombre'];
+            if ($flujo['creado']) {
+                $firmas[0]['emp_nombre'] = $flujo['creado']['nombre'];
+                $firmas[0]['emp_cargo']  = $flujo['creado']['cargo'] ?? '';
+            }
             continue;
         }
         $firmas[$i]['etiqueta']   = $etiqueta;
         $firmas[$i]['emp_nombre'] = $flujo[$paso]['nombre'] ?? ' ';   // ' ': línea en blanco (sigBlock)
+        $firmas[$i]['emp_cargo']  = $flujo[$paso]['cargo'] ?? '';
     }
     ksort($firmas);
     return $firmas;
