@@ -15,6 +15,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
               'fecha_inicio'=>$_POST['fecha_inicio']?:null,'fecha_fin'=>$_POST['fecha_fin']?:null,
               'presupuesto_total'=>(float)($_POST['presupuesto_total']??0),
               'moneda'=>$_POST['moneda']??'HNL',
+              'numero_cuenta'=>mb_substr(trim($_POST['numero_cuenta']??''),0,60)?:null,
               'responsable_id'=>$_POST['responsable_id']?:null,
               'estado'=>$_POST['estado']??'activo'];
         // Logo del donante (sale a la derecha en los documentos impresos del proyecto)
@@ -25,10 +26,10 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pid) { $s = $pdo->prepare("SELECT logo FROM proyectos WHERE id=?"); $s->execute([$pid]); $anterior = rutaLogo($s->fetchColumn() ?: ''); }
         try {
             if ($pid) {
-                $pdo->prepare("UPDATE proyectos SET codigo=?,nombre=?,donante=?,descripcion=?,fecha_inicio=?,fecha_fin=?,presupuesto_total=?,moneda=?,responsable_id=?,estado=? WHERE id=?")
+                $pdo->prepare("UPDATE proyectos SET codigo=?,nombre=?,donante=?,descripcion=?,fecha_inicio=?,fecha_fin=?,presupuesto_total=?,moneda=?,numero_cuenta=?,responsable_id=?,estado=? WHERE id=?")
                     ->execute([...array_values($d), $pid]);
             } else {
-                $pdo->prepare("INSERT INTO proyectos (codigo,nombre,donante,descripcion,fecha_inicio,fecha_fin,presupuesto_total,moneda,responsable_id,estado) VALUES (?,?,?,?,?,?,?,?,?,?)")
+                $pdo->prepare("INSERT INTO proyectos (codigo,nombre,donante,descripcion,fecha_inicio,fecha_fin,presupuesto_total,moneda,numero_cuenta,responsable_id,estado) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
                     ->execute(array_values($d));
                 $pid = (int)$pdo->lastInsertId();
             }
@@ -70,6 +71,7 @@ include __DIR__ . '/includes/header.php';
         <div style="font-size:.8rem;" class="mt-2">
           <span class="me-3"><i class="fas fa-calendar text-blue"></i> <?= fmtFecha($p['fecha_inicio']??'') ?> — <?= fmtFecha($p['fecha_fin']??'') ?></span><br>
           <span class="fw-bold"><i class="fas fa-dollar-sign text-green"></i> Presupuesto: <?= lps($p['presupuesto_total']) ?> <?= $p['moneda'] ?></span>
+          <?php if(!empty($p['numero_cuenta'])): ?><br><i class="fas fa-building-columns text-blue"></i> Cuenta: <span class="font-mono"><?= htmlspecialchars($p['numero_cuenta']) ?></span><?php endif; ?>
           <?php if($p['resp_nombre']): ?><br><i class="fas fa-user text-blue"></i> <?= htmlspecialchars($p['resp_nombre']) ?><?php endif; ?>
         </div>
         <?php if($p['descripcion']): ?><p class="text-muted mt-2 mb-0" style="font-size:.78rem;"><?= htmlspecialchars(substr($p['descripcion'],0,120)) ?></p><?php endif; ?>
@@ -107,6 +109,7 @@ include __DIR__ . '/includes/header.php';
             <div class="col-md-2"><label class="form-label">Fecha Inicio</label><input type="text" name="fecha_inicio" id="py-fi" class="form-control date-input"></div>
             <div class="col-md-2"><label class="form-label">Fecha Fin</label><input type="text" name="fecha_fin" id="py-ff" class="form-control date-input"></div>
             <div class="col-md-4"><label class="form-label">Presupuesto Total</label><input type="number" name="presupuesto_total" id="py-pre" class="form-control" step="0.01" min="0" value="0"></div>
+            <div class="col-md-4"><label class="form-label">No. de Cuenta Bancaria del Proyecto</label><input type="text" name="numero_cuenta" id="py-cta" class="form-control" spellcheck="false" maxlength="60" title="Sale en el comprobante de pago de las órdenes de pago del proyecto"></div>
             <div class="col-md-4">
               <label class="form-label">Responsable</label>
               <select name="responsable_id" id="py-resp" class="form-select"><option value="">--</option><?php foreach($empleados as $e): ?><option value="<?= $e['id'] ?>"><?= htmlspecialchars($e['nombre']) ?></option><?php endforeach; ?></select>
@@ -142,9 +145,9 @@ include __DIR__ . '/includes/header.php';
 $extraJs = <<<'JS'
 
 function editProy(p){
-  ['id','cod','nom','don','fi','ff','pre','resp','est','mon','desc'].forEach(k=>{
-    const m={'id':'py-id','cod':'py-cod','nom':'py-nom','don':'py-don','fi':'py-fi','ff':'py-ff','pre':'py-pre','resp':'py-resp','est':'py-est','mon':'py-mon','desc':'py-desc'};
-    const fk={'id':'id','cod':'codigo','nom':'nombre','don':'donante','fi':'fecha_inicio','ff':'fecha_fin','pre':'presupuesto_total','resp':'responsable_id','est':'estado','mon':'moneda','desc':'descripcion'};
+  ['id','cod','nom','don','fi','ff','pre','cta','resp','est','mon','desc'].forEach(k=>{
+    const m={'id':'py-id','cod':'py-cod','nom':'py-nom','don':'py-don','fi':'py-fi','ff':'py-ff','pre':'py-pre','cta':'py-cta','resp':'py-resp','est':'py-est','mon':'py-mon','desc':'py-desc'};
+    const fk={'id':'id','cod':'codigo','nom':'nombre','don':'donante','fi':'fecha_inicio','ff':'fecha_fin','pre':'presupuesto_total','cta':'numero_cuenta','resp':'responsable_id','est':'estado','mon':'moneda','desc':'descripcion'};
     const el=document.getElementById(m[k]);
     if(el) el.value=p[fk[k]]||'';
   });

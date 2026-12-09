@@ -2,14 +2,15 @@
 // ── Comprobante de pago (formato del donante "Voucher o comprobante de pago") ──
 // Plantilla de impresión (print.php?tipo=cp&id=<orden de pago>): lugar y fecha, beneficiario, monto
 // y valor en letras, cuentas, concepto con la partida contable (debe / haber) y las firmas Elaborado /
-// Revisado / Autorizado / Recibí conforme. Sale con los datos de la orden de pago; lo que el sistema
-// no guarda (cuenta bancaria del proyecto, línea presupuestaria, cuenta del banco en el haber…) se
-// escribe en pantalla, y "Descargar PDF" envía todo lo escrito (POST cp_*), como en el memorándum.
+// Revisado / Autorizado / Recibí conforme. Sale con los datos de la orden de pago (el número de cheque
+// o transferencia) y de su proyecto (la cuenta bancaria, proyectos.php); lo que el sistema no guarda
+// (cuenta del banco en el haber…) se escribe en pantalla, y "Descargar PDF" envía todo lo escrito
+// (POST cp_*), como en el memorándum.
 // En las hojas siguientes, los documentos adjuntos de la orden de pago (copia del cheque o del
 // comprobante de transferencia): cada imagen en su hoja; los PDF se unen al descargar el PDF
 // (pdf_download.php, $pdfAnexos) y en pantalla se ven aparte.
 
-$s = $pdo->prepare("SELECT op.*, pr.codigo AS proy_codigo, pr.nombre AS proy_nombre,
+$s = $pdo->prepare("SELECT op.*, pr.codigo AS proy_codigo, pr.nombre AS proy_nombre, pr.numero_cuenta AS proy_cuenta,
     cc.codigo AS cuenta_codigo, cc.nombre AS cuenta_nombre,
     COALESCE(e.identidad, pv.rtn) AS benef_dni
     FROM ordenes_pago op
@@ -48,7 +49,7 @@ $def = [
     'beneficiario' => $doc['beneficiario'],
     'monto'        => number_format($monto, 2),
     'letras'       => montoEnLetras($monto),
-    'cta_proyecto' => '',
+    'cta_proyecto' => (string)$doc['proy_cuenta'],   // proyectos.php: No. de cuenta bancaria del proyecto
     'cheque'       => (string)$doc['numero_cheque'],
     'banco'        => (string)$doc['banco'],
     'cta_benef'    => (string)$doc['cuenta_bancaria'],

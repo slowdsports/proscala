@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.60.0 — 2026-12-09
+**Cuenta bancaria del proyecto y número de transferencia en el comprobante de pago**
+- **Proyectos / Donantes**: campo nuevo **No. de cuenta bancaria del proyecto**. Sale en la tarjeta del proyecto y llena el campo **No. cuenta del proyecto** del comprobante de pago de las órdenes de pago de ese proyecto.
+- **Orden de pago**: el número se puede escribir también cuando el pago es por **transferencia** (antes solo con cheque). El campo se llama "Número de Cheque" o "Número de Transferencia" según la forma de pago y llena **Número de cheque / transferencia** en el comprobante de pago.
+- Requiere ejecutar `actualizar_bd.php` (columna nueva `proyectos.numero_cuenta`).
+
 ## 1.59.0 — 2026-12-09
 **Comprobante de pago con la copia del cheque o de la transferencia adjunta**
 - El **Comprobante de pago** ya no deja el espacio en blanco para pegar la copia del cheque o del comprobante de transferencia: usa los **documentos adjuntos de la orden de pago** como hojas siguientes.

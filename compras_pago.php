@@ -237,7 +237,7 @@ $cadModulo = 'compras_pago.php'; $cadId = $op['id']; include __DIR__ . '/include
     <div class="row g-3" style="font-size:.85rem;">
       <div class="col-md-3"><strong>Fecha:</strong> <?= fmtFecha($op['fecha']) ?></div>
       <div class="col-md-3"><strong>Forma de pago:</strong> <?= ucfirst($op['forma_pago']) ?></div>
-      <div class="col-md-3"><strong>No. cheque:</strong> <?= htmlspecialchars($op['numero_cheque'] ?: '—') ?></div>
+      <div class="col-md-3"><strong>No. <?= $op['forma_pago'] === 'cheque' ? 'cheque' : 'cheque / transferencia' ?>:</strong> <span class="font-mono"><?= htmlspecialchars($op['numero_cheque'] ?: '—') ?></span></div>
       <div class="col-md-3"><strong>No. factura del proveedor:</strong> <span class="font-mono"><?= htmlspecialchars($op['factura_proveedor'] ?: '—') ?></span></div>
       <div class="col-md-3"><strong>Banco:</strong> <?= htmlspecialchars($op['banco'] ?: '—') ?></div>
       <div class="col-md-3"><strong>No. cuenta / referencia:</strong> <span class="font-mono"><?= htmlspecialchars($op['cuenta_bancaria'] ?: '—') ?></span></div>
@@ -325,7 +325,7 @@ $cadModulo = 'compras_pago.php'; $cadId = $op['id']; include __DIR__ . '/include
           <option value="efectivo">Efectivo</option>
         </select>
       </div>
-      <div class="col-md-3" id="cheque-wrap" style="display:none"><label class="form-label">Número de Cheque</label><input type="text" name="numero_cheque" class="form-control" spellcheck="false"></div>
+      <div class="col-md-3" id="cheque-wrap"><label class="form-label" id="cheque-label">Número de Transferencia</label><input type="text" name="numero_cheque" class="form-control" spellcheck="false" maxlength="50" title="Sale en el comprobante de pago"></div>
       <div class="col-md-3"><label class="form-label">No. Factura del Proveedor</label><input type="text" name="factura_proveedor" class="form-control" placeholder="Ej: F-0001"></div>
       <div class="col-md-3">
         <label class="form-label">Banco (referencia)</label>
@@ -419,7 +419,9 @@ const provBancos=__PROV_BANCOS_JSON__;
 const empBancos=__EMP_BANCOS_JSON__;
 function toggleCheque(){
   const v=document.getElementById('sel-forma')?.value;
-  document.getElementById('cheque-wrap').style.display=v==='cheque'?'':'none';
+  // Cheque o transferencia: su número (sale en el comprobante de pago); en efectivo no lleva
+  document.getElementById('cheque-wrap').style.display=v==='efectivo'?'none':'';
+  document.getElementById('cheque-label').textContent=v==='cheque'?'Número de Cheque':'Número de Transferencia';
 }
 function updateBenType(){
   const v=document.getElementById('tipo-ben')?.value;

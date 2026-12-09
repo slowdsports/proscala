@@ -880,6 +880,7 @@ CREATE TABLE `proyectos` (
   `fecha_fin` date DEFAULT NULL,
   `presupuesto_total` decimal(15,2) DEFAULT 0.00,
   `moneda` enum('HNL','USD','EUR') DEFAULT 'HNL',
+  `numero_cuenta` varchar(60) DEFAULT NULL,
   `responsable_id` int(11) DEFAULT NULL,
   `estado` enum('activo','cerrado','suspendido') DEFAULT 'activo',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
