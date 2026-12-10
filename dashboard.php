@@ -61,8 +61,8 @@ $totTopCuentas = array_sum(array_column($topCuentas, 'total'));
 
 // ── Procesos recientes (cada tabla, solo si el usuario tiene acceso a su módulo) ──
 $compras_recientes = !puedeAcceder('compras_solicitud.php') ? null : $pdo->query("
-    SELECT sc.id, sc.numero, CONCAT(e.nombre,' ',e.apellidos) AS solicitante, sc.presupuesto_estimado AS monto, sc.estado
-    FROM solicitud_compra sc JOIN empleados e ON sc.solicitante_id=e.id
+    SELECT sc.id, sc.numero, " . SQL_SOLICITANTE_COMPRA . " AS solicitante, sc.presupuesto_estimado AS monto, sc.estado
+    FROM solicitud_compra sc " . joinSolicitanteCompra('sc') . "
     ORDER BY sc.id DESC LIMIT 6")->fetchAll();
 
 $pagos_recientes = !puedeAcceder('compras_pago.php') ? null : $pdo->query("

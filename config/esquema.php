@@ -150,6 +150,20 @@ function cambiosGastosProveedor(PDO $db): array {
 }
 
 /**
+ * 1.62.0 · Solicitudes de compra a nombre de un consultor con usuario: el empleado solicitante deja
+ * de ser obligatorio y proveedor_id (lo agrega el esquema) apunta a proveedores. Devuelve las
+ * sentencias que faltan (vacío si ya está).
+ */
+function cambiosCompraConsultor(PDO $db): array {
+    $sql = [];
+    $s = $db->query("SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'solicitud_compra' AND COLUMN_NAME = 'solicitante_id'");
+    if ($s->fetchColumn() === 'NO') $sql[] = "ALTER TABLE `solicitud_compra` MODIFY `solicitante_id` int(11) DEFAULT NULL";
+    $s = $db->query("SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'solicitud_compra' AND CONSTRAINT_NAME = 'fk_sc_proveedor'");
+    if (!$s->fetchColumn()) $sql[] = "ALTER TABLE `solicitud_compra` ADD CONSTRAINT `fk_sc_proveedor` FOREIGN KEY (`proveedor_id`) REFERENCES `proveedores` (`id`)";
+    return $sql;
+}
+
+/**
  * 1.22.0 · Consultores contratistas con acceso al sistema: la categoría "consultor" de proveedores
  * (las columnas proveedores.identidad y usuarios.proveedor_id las agrega el esquema) y, una sola vez
  * (marca paso_rol_consultor: si después se borra el puesto, no vuelve), el puesto Consultor bajo

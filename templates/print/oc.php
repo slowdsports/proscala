@@ -10,12 +10,14 @@
 $s = $pdo->prepare("SELECT oc.*, p.nombre AS prov_nombre, p.rtn AS prov_rtn, p.direccion AS prov_dir,
     p.contacto AS prov_contacto, p.telefono AS prov_tel, p.email AS prov_email,
     proy.codigo AS proy_codigo, proy.nombre AS proy_nombre,
-    sc.numero AS sc_numero, sc.fecha AS sc_fecha, CONCAT(sol.nombre,' ',sol.apellidos) AS sol_nombre, sol.cargo AS sol_cargo
+    sc.numero AS sc_numero, sc.fecha AS sc_fecha, COALESCE(CONCAT(sol.nombre,' ',sol.apellidos), solp.nombre) AS sol_nombre,
+    IF(sc.proveedor_id IS NULL, sol.cargo, 'Consultor') AS sol_cargo
     FROM ordenes_compra oc
     JOIN proveedores p ON oc.proveedor_id = p.id
     LEFT JOIN proyectos proy ON oc.proyecto_id = proy.id
     LEFT JOIN solicitud_compra sc ON oc.solicitud_id = sc.id
     LEFT JOIN empleados sol ON sc.solicitante_id = sol.id
+    LEFT JOIN proveedores solp ON sc.proveedor_id = solp.id
     WHERE oc.id = ?");
 $s->execute([$id]); $doc = $s->fetch();
 if (!$doc) die('Orden de compra no encontrada.');

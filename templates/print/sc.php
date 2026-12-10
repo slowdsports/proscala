@@ -5,10 +5,10 @@
 // 4 financiamiento de la compra · 5 objetivo / descripción general · firmas solicitado / autorizado
 // (nombre, cargo, firma y sello, fecha), dentro de la página común de todos los documentos.
 
-$s = $pdo->prepare("SELECT sc.*, CONCAT(e.nombre,' ',e.apellidos) AS sol_nombre, e.cargo AS sol_cargo,
+$s = $pdo->prepare("SELECT sc.*, " . SQL_SOLICITANTE_COMPRA . " AS sol_nombre, IF(sc.proveedor_id IS NULL, e.cargo, 'Consultor') AS sol_cargo,
     p.codigo AS proy_codigo, p.nombre AS proy_nombre
     FROM solicitud_compra sc
-    JOIN empleados e ON sc.solicitante_id = e.id
+    " . joinSolicitanteCompra('sc') . "
     LEFT JOIN proyectos p ON sc.proyecto_id = p.id
     WHERE sc.id = ?");
 $s->execute([$id]); $doc = $s->fetch();

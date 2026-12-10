@@ -12,7 +12,7 @@ $pagina = 'Mis solicitudes';
 // Por módulo: fecha, resumen, monto y la columna del empleado a cuyo nombre está (alias t); 'proveedor':
 // la del proveedor, para el consultor con usuario (proveedores.php)
 const MIS_SOLICITUDES = [
-    'compras_solicitud.php' => ['fecha' => 't.fecha', 'resumen' => 't.descripcion', 'monto' => 't.presupuesto_estimado', 'empleado' => 'solicitante_id', 'nuevo' => '?action=nuevo'],
+    'compras_solicitud.php' => ['fecha' => 't.fecha', 'resumen' => 't.descripcion', 'monto' => 't.presupuesto_estimado', 'empleado' => 'solicitante_id', 'proveedor' => 'proveedor_id', 'nuevo' => '?action=nuevo'],
     'gastos_viajes.php'     => ['fecha' => 't.fecha_salida', 'resumen' => "CONCAT(IF(t.tipo = 'compra', 'Compra: ', 'Viaje a '), t.destino)", 'monto' => 't.viaticos_anticipados', 'empleado' => 'empleado_id', 'proveedor' => 'proveedor_id', 'nuevo' => '?action=nuevo'],
     'gastos_solicitud.php'  => ['fecha' => 't.fecha', 'resumen' => 't.descripcion', 'monto' => 't.monto_total', 'empleado' => 'empleado_id', 'proveedor' => 'proveedor_id', 'nuevo' => '?action=nuevo'],
     'vacaciones.php'        => ['fecha' => 't.fecha_inicio', 'resumen' => "CONCAT(t.dias, ' días hábiles, del ', DATE_FORMAT(t.fecha_inicio, '%d/%m/%Y'), ' al ', DATE_FORMAT(t.fecha_fin, '%d/%m/%Y'))", 'monto' => 'NULL', 'empleado' => 'empleado_id', 'nuevo' => ''],

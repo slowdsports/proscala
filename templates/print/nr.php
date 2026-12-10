@@ -14,7 +14,8 @@ $s = $pdo->prepare("SELECT nr.*, p.nombre AS prov_nombre, p.direccion AS prov_di
     oc.numero AS oc_numero, oc.fecha_entrega, oc.lugar_entrega, oc.subtotal AS oc_subtotal, oc.descuento AS oc_descuento,
     oc.impuestos AS oc_isv, oc.impuesto_turismo AS oc_turismo, oc.total AS oc_total, oc.proyecto_id,
     proy.codigo AS proy_codigo, proy.nombre AS proy_nombre,
-    sc.numero AS sc_numero, sc.fecha AS sc_fecha, CONCAT(sol.nombre,' ',sol.apellidos) AS sol_nombre, sol.cargo AS sol_cargo
+    sc.numero AS sc_numero, sc.fecha AS sc_fecha, COALESCE(CONCAT(sol.nombre,' ',sol.apellidos), solp.nombre) AS sol_nombre,
+    IF(sc.proveedor_id IS NULL, sol.cargo, 'Consultor') AS sol_cargo
     FROM notas_recepcion nr
     JOIN proveedores p ON nr.proveedor_id = p.id
     LEFT JOIN empleados rec ON nr.receptor_id = rec.id
@@ -22,6 +23,7 @@ $s = $pdo->prepare("SELECT nr.*, p.nombre AS prov_nombre, p.direccion AS prov_di
     LEFT JOIN proyectos proy ON oc.proyecto_id = proy.id
     LEFT JOIN solicitud_compra sc ON oc.solicitud_id = sc.id
     LEFT JOIN empleados sol ON sc.solicitante_id = sol.id
+    LEFT JOIN proveedores solp ON sc.proveedor_id = solp.id
     WHERE nr.id = ?");
 $s->execute([$id]); $doc = $s->fetch();
 if (!$doc) die('Nota de recepción no encontrada.');

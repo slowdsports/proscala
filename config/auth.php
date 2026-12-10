@@ -206,7 +206,7 @@ const ACCIONES_BITACORA = [
 //   docs     → tipos de print.php del registro (su id es el del registro)
 //   refs     → parámetros que apuntan a otra solicitud (también deben ser propias)
 const SOLICITUDES = [
-    'compras_solicitud.php' => ['tabla' => 'solicitud_compra', 'empleado' => 'solicitante_id', 'docs' => ['sc', 'proceso'], 'refs' => []],
+    'compras_solicitud.php' => ['tabla' => 'solicitud_compra', 'empleado' => 'solicitante_id', 'docs' => ['sc', 'proceso'], 'refs' => [], 'proveedor' => 'proveedor_id'],
     'gastos_viajes.php'     => ['tabla' => 'gastos_viaje',     'empleado' => 'empleado_id',    'docs' => ['gv', 'gva', 'arv', 'ccv'], 'refs' => [], 'proveedor' => 'proveedor_id'],
     'gastos_solicitud.php'  => ['tabla' => 'solicitud_gastos', 'empleado' => 'empleado_id',    'docs' => ['sg', 'rv'],       'refs' => ['viaje_id' => 'gastos_viajes.php'], 'proveedor' => 'proveedor_id'],
     'vacaciones.php'        => ['tabla' => 'vacaciones',       'empleado' => 'empleado_id',    'docs' => ['vac'],            'refs' => []],
@@ -299,6 +299,44 @@ function beneficiarioGastoDelFormulario(PDO $pdo): array {
     $s->execute([$id]);
     if (!$s->fetchColumn()) jsonErr($esProveedor ? 'Seleccione el proveedor o consultor.' : 'Seleccione el empleado.');
     return $esProveedor ? [null, $id] : [$id, null];
+}
+
+// ── Solicitante de una solicitud de compra ─────────────────────────
+// Un empleado o un consultor con usuario (proveedor de categoría Consultor con usuario activo):
+// solicitud_compra tiene solicitante_id y proveedor_id, y se usa uno de los dos. En el formulario,
+// una sola lista cuyos valores son "e:<id>" (empleado) o "p:<id>" (consultor).
+const SQL_SOLICITANTE_COMPRA = "COALESCE(CONCAT(e.nombre,' ',e.apellidos), pr.nombre)";
+function joinSolicitanteCompra(string $alias): string {
+    return "LEFT JOIN empleados e ON e.id = $alias.solicitante_id LEFT JOIN proveedores pr ON pr.id = $alias.proveedor_id";
+}
+/** Consultores con usuario activo [id, nombre]; $actual (el ya guardado) sale aunque ya no lo tenga. */
+function consultoresConUsuario(PDO $pdo, int $actual = 0): array {
+    $s = $pdo->prepare("SELECT p.id, p.nombre FROM proveedores p
+        WHERE (p.categoria = 'consultor' AND p.activo = 1 AND EXISTS (SELECT 1 FROM usuarios u WHERE u.proveedor_id = p.id AND u.activo = 1))
+           OR p.id = ? ORDER BY p.nombre");
+    $s->execute([$actual]);
+    return $s->fetchAll();
+}
+/** Solicitante elegido en el formulario: [solicitante_id, proveedor_id], uno de los dos (si falta, responde el error). */
+function solicitanteCompraDelFormulario(PDO $pdo, int $registroId = 0): array {
+    // Un consultor (usuario de un proveedor) solo pide a su propio nombre
+    if (!empty($_SESSION['proveedor_id'])) return [null, (int)$_SESSION['proveedor_id']];
+    [$tipo, $id] = array_pad(explode(':', (string)($_POST['solicitante'] ?? ''), 2), 2, '');
+    $id = (int)$id;
+    if ($tipo === 'p') {
+        $actual = 0;
+        if ($registroId) {
+            $s = $pdo->prepare("SELECT proveedor_id FROM solicitud_compra WHERE id = ?");
+            $s->execute([$registroId]);
+            $actual = (int)$s->fetchColumn();
+        }
+        if (!in_array($id, array_map('intval', array_column(consultoresConUsuario($pdo, $actual), 'id')), true)) jsonErr('Seleccione un consultor con usuario del sistema.');
+        return [null, $id];
+    }
+    $s = $pdo->prepare('SELECT 1 FROM empleados WHERE id = ?');
+    $s->execute([$id]);
+    if ($tipo !== 'e' || !$s->fetchColumn()) jsonErr('Seleccione el solicitante.');
+    return [$id, null];
 }
 
 // ── Proyectos de una solicitud ─────────────────────────────────────

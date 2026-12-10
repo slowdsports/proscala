@@ -25,9 +25,9 @@ $m = $viaticos = $asuntoMemo = $objetivoMemo = null; $filasViaticos = [];   // $
 $saludoMemo = 'Reciba un cordial y respetuoso saludo.';   // '' = sin saludo (memorándum de liquidación de viáticos)
 switch ($tipo) {
     case 'sc':
-        $r = $fila("SELECT sc.*, CONCAT(e.nombre,' ',e.apellidos) AS persona, e.cargo AS persona_cargo, p.codigo AS proy_codigo, p.nombre AS proy_nombre,
+        $r = $fila("SELECT sc.*, " . SQL_SOLICITANTE_COMPRA . " AS persona, IF(sc.proveedor_id IS NULL, e.cargo, 'Consultor') AS persona_cargo, p.codigo AS proy_codigo, p.nombre AS proy_nombre,
             (SELECT SUM(COALESCE(d.cantidad,1) * COALESCE(d.precio_estimado,0)) FROM solicitud_compra_detalle d WHERE d.solicitud_id = sc.id) AS total_det
-            FROM solicitud_compra sc JOIN empleados e ON sc.solicitante_id = e.id LEFT JOIN proyectos p ON sc.proyecto_id = p.id WHERE sc.id = ?");
+            FROM solicitud_compra sc " . joinSolicitanteCompra('sc') . " LEFT JOIN proyectos p ON sc.proyecto_id = p.id WHERE sc.id = ?");
         if (!$r) break;
         // ── Memorándum de solicitud de compra (formato del donante): asunto "Solicitud de compra",
         //    objetivo, sin saludo; el bien o servicio con sus cantidades, las fechas en que se requiere
@@ -267,6 +267,10 @@ if ($empSolicitante) {
     $s = $pdo->prepare("SELECT rol FROM usuarios WHERE empleado_id = ? LIMIT 1");
     $s->execute([$empSolicitante]);
     $rolSolicitante = $s->fetchColumn() ?: null;
+} elseif (!empty($r['proveedor_id']) && in_array($tipo, ['sc', 'sg', 'gv'], true)) {   // a nombre de un consultor: el puesto de su usuario
+    $s = $pdo->prepare("SELECT rol FROM usuarios WHERE proveedor_id = ? LIMIT 1");
+    $s->execute([(int)$r['proveedor_id']]);
+    $rolSolicitante = $s->fetchColumn() ?: ($moduloProc ? rolCreador($pdo, PROCESOS[$moduloProc]['tabla'], $id) : null);
 } elseif ($moduloProc) {
     $rolSolicitante = rolCreador($pdo, PROCESOS[$moduloProc]['tabla'], $id);
 }

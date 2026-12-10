@@ -11,6 +11,13 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.62.0 — 2026-12-10
+**Consultores como solicitantes de una Solicitud de Compra**
+- En **Solicitud de Compra**, la lista **Solicitante** ofrece, además de los empleados, a los **consultores con usuario del sistema** (proveedores de categoría Consultor con acceso activo), en su propio grupo *Consultores*.
+- El consultor que entra con su usuario pide la solicitud siempre **a su nombre** (no elige a otro), la ve en **Mis solicitudes** y recibe los avisos de su proceso. Para que pueda crearlas, su puesto (Consultor) debe tener el módulo Solicitud de Compra en Roles y Permisos.
+- El nombre del consultor sale como solicitante en la lista, el detalle, el tablero, el buscador y los documentos (solicitud de compra, memorándum, orden de compra y acta de recepción), con el cargo "Consultor".
+- **Base de datos**: `solicitud_compra.proveedor_id` (el empleado solicitante deja de ser obligatorio). Requiere ejecutar `actualizar_bd.php` (estructura 1.62.0).
+
 ## 1.61.0 — 2026-12-09
 **Los documentos editables guardan solos lo escrito en pantalla**
 - En los documentos que se pueden modificar antes de imprimir (**memorándums** de los procesos, **comprobante de pago**, **resumen de cotizaciones** y **control de combustible**), lo que se escribe se guarda solo, menos de un segundo después de cada cambio, sin botón de guardar. Al volver a abrir el documento (cualquier usuario), sale con esos cambios, y también al descargar el PDF.

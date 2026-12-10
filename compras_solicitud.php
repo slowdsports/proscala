@@ -15,20 +15,21 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $scId  = (int)($_POST['id'] ?? 0);
         $items = json_decode($_POST['items'] ?? '[]', true);
         $total = array_sum(array_column($items,'total'));
-        $d = ['fecha'=>$_POST['fecha'],'solicitante_id'=>(int)$_POST['solicitante_id'],
+        [$solEmp, $solProv] = solicitanteCompraDelFormulario($pdo, $scId);   // empleado o consultor con usuario
+        $d = ['fecha'=>$_POST['fecha'],'solicitante_id'=>$solEmp,'proveedor_id'=>$solProv,
               'proyecto_id'=>proyectoDelFormulario($pdo,'solicitud_compra',$scId),'descripcion'=>trim($_POST['descripcion']),
               'justificacion'=>trim($_POST['justificacion']??''),'urgencia'=>$_POST['urgencia']??'normal',
               'presupuesto_estimado'=>$total,'notas'=>trim($_POST['notas']??'')];
         $pdo->beginTransaction();
         try {
             if ($scId) {
-                $pdo->prepare("UPDATE solicitud_compra SET fecha=?,solicitante_id=?,proyecto_id=?,descripcion=?,justificacion=?,urgencia=?,presupuesto_estimado=?,notas=? WHERE id=?")
+                $pdo->prepare("UPDATE solicitud_compra SET fecha=?,solicitante_id=?,proveedor_id=?,proyecto_id=?,descripcion=?,justificacion=?,urgencia=?,presupuesto_estimado=?,notas=? WHERE id=?")
                     ->execute([...array_values($d), $scId]);
                 $pdo->prepare("DELETE FROM solicitud_compra_detalle WHERE solicitud_id=?")->execute([$scId]);
             } else {
                 $num = numeroProceso($pdo,'solicitud_compra',getConfig($pdo,'prefijo_sc','SC'));
-                $pdo->prepare("INSERT INTO solicitud_compra (numero,fecha,solicitante_id,proyecto_id,descripcion,justificacion,urgencia,presupuesto_estimado,notas,estado)
-                    VALUES (?,?,?,?,?,?,?,?,?,'pendiente')")->execute([$num,$d['fecha'],$d['solicitante_id'],$d['proyecto_id'],$d['descripcion'],$d['justificacion'],$d['urgencia'],$d['presupuesto_estimado'],$d['notas']]);
+                $pdo->prepare("INSERT INTO solicitud_compra (numero,fecha,solicitante_id,proveedor_id,proyecto_id,descripcion,justificacion,urgencia,presupuesto_estimado,notas,estado)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,'pendiente')")->execute([$num,...array_values($d)]);
                 $scId = $pdo->lastInsertId();
             }
             foreach ($items as $it) {
@@ -50,18 +51,29 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $sc = null; $detalle = [];
 if (in_array($action,['ver','editar']) && $id) {
-    $s=$pdo->prepare("SELECT sc.*,CONCAT(e.nombre,' ',e.apellidos) as sol_nombre,p.nombre as proy_nombre
-        FROM solicitud_compra sc JOIN empleados e ON sc.solicitante_id=e.id
+    $s=$pdo->prepare("SELECT sc.*," . SQL_SOLICITANTE_COMPRA . " as sol_nombre,p.nombre as proy_nombre
+        FROM solicitud_compra sc " . joinSolicitanteCompra('sc') . "
         LEFT JOIN proyectos p ON sc.proyecto_id=p.id WHERE sc.id=?");
     $s->execute([$id]); $sc=$s->fetch();
     $s2=$pdo->prepare("SELECT * FROM solicitud_compra_detalle WHERE solicitud_id=?");
     $s2->execute([$id]); $detalle=$s2->fetchAll();
 }
-$empleados=$pdo->query("SELECT id,CONCAT(nombre,' ',apellidos) as nombre FROM empleados WHERE activo=1 ORDER BY apellidos")->fetchAll();
+// Solicitante: un empleado o un consultor con usuario. El consultor que entra con su usuario solo pide a su nombre.
+$solConsultor = (int)($_SESSION['proveedor_id'] ?? 0);
+if ($solConsultor) {
+    $empleados = [];
+    $consultores = array_values(array_filter(consultoresConUsuario($pdo, $solConsultor), fn($c) => (int)$c['id'] === $solConsultor));
+    $solActual = "p:$solConsultor";
+} else {
+    $empleados = $pdo->query("SELECT id,CONCAT(nombre,' ',apellidos) as nombre FROM empleados WHERE activo=1 ORDER BY apellidos")->fetchAll();
+    $consultores = consultoresConUsuario($pdo, (int)($sc['proveedor_id'] ?? 0));
+    $solActual = $sc ? ($sc['proveedor_id'] ? "p:{$sc['proveedor_id']}" : "e:{$sc['solicitante_id']}")
+                     : (!empty($_SESSION['empleado_id']) ? "e:{$_SESSION['empleado_id']}" : '');
+}
 $lista=[];
 if($action==='list') {
     [$fp, $fpParams] = filtroPropios('compras_solicitud.php', 'sc');   // roles que solo ven sus solicitudes
-    $s = $pdo->prepare("SELECT sc.*,CONCAT(e.nombre,' ',e.apellidos) as sol_nombre FROM solicitud_compra sc JOIN empleados e ON sc.solicitante_id=e.id WHERE $fp AND " . filtroHistorico('sc') . " ORDER BY sc.id DESC");
+    $s = $pdo->prepare("SELECT sc.*," . SQL_SOLICITANTE_COMPRA . " as sol_nombre FROM solicitud_compra sc " . joinSolicitanteCompra('sc') . " WHERE $fp AND " . filtroHistorico('sc') . " ORDER BY sc.id DESC");
     $s->execute($fpParams); $lista = $s->fetchAll();
 }
 
@@ -179,7 +191,17 @@ $cadModulo = 'compras_solicitud.php'; $cadId = $sc['id']; include __DIR__ . '/in
       <input type="hidden" name="items" id="items-json">
       <div class="row g-3">
         <div class="col-md-2"><label class="form-label">Fecha *</label><input type="text" name="fecha" class="form-control date-input" required value="<?= $sc['fecha']??date('Y-m-d') ?>"></div>
-        <div class="col-md-4"><label class="form-label">Solicitante *</label><select name="solicitante_id" class="form-select" required><option value="">--</option><?php foreach($empleados as $e): ?><option value="<?= $e['id'] ?>" <?= ($sc['solicitante_id']??$_SESSION['empleado_id']??0)==$e['id']?'selected':'' ?>><?= htmlspecialchars($e['nombre']) ?></option><?php endforeach; ?></select></div>
+        <div class="col-md-4"><label class="form-label">Solicitante *</label>
+          <?php $solOpc = fn(string $v, string $nombre) => '<option value="' . $v . '"' . ($solActual === $v ? ' selected' : '') . '>' . htmlspecialchars($nombre) . '</option>'; ?>
+          <select name="solicitante" class="form-select" required>
+            <?php if (!$solConsultor): ?><option value="">--</option><?php endif; ?>
+            <?php if ($consultores && $empleados): ?>
+            <optgroup label="Empleados"><?php foreach($empleados as $e) echo $solOpc("e:{$e['id']}", $e['nombre']); ?></optgroup>
+            <optgroup label="Consultores"><?php foreach($consultores as $c) echo $solOpc("p:{$c['id']}", $c['nombre']); ?></optgroup>
+            <?php else: foreach($empleados as $e) echo $solOpc("e:{$e['id']}", $e['nombre']); foreach($consultores as $c) echo $solOpc("p:{$c['id']}", $c['nombre']); endif; ?>
+          </select>
+          <?php if ($solConsultor): ?><div class="form-text">Se registra a su nombre.</div><?php endif; ?>
+        </div>
         <div class="col-md-3"><label class="form-label">Proyecto</label><select name="proyecto_id" class="form-select" <?= proyectoGeneralPermitido($pdo) ? '' : 'required' ?>><?= opcionesProyecto($pdo, $sc['proyecto_id'] ?? null) ?></select></div>
         <div class="col-md-3"><label class="form-label">Urgencia</label><select name="urgencia" class="form-select"><option value="normal">Normal</option><option value="urgente">Urgente</option><option value="muy_urgente">Muy Urgente</option></select></div>
         <div class="col-12"><label class="form-label">Descripción General *</label><input type="text" name="descripcion" class="form-control" required value="<?= htmlspecialchars($sc['descripcion']??'') ?>"></div>

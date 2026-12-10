@@ -10,9 +10,10 @@ requireLogin();
 header('Cache-Control: no-store');
 
 // Procesos: módulo => [tabla, texto que se busca y se muestra (alias t), columna del empleado o null]
-// ('beneficiario': empleado o proveedor/consultor de anticipos y liquidaciones, config/auth.php)
+// ('beneficiario': empleado o proveedor/consultor de anticipos y liquidaciones; 'solicitante_compra':
+// empleado o consultor solicitante de una compra; config/auth.php)
 const BUSQUEDA_PROCESOS = [
-    'compras_solicitud.php'    => ['solicitud_compra',    't.descripcion', 'solicitante_id'],
+    'compras_solicitud.php'    => ['solicitud_compra',    't.descripcion', 'solicitante_compra'],
     'compras_cotizaciones.php' => ['cotizaciones',        't.justificacion', null],
     'compras_orden.php'        => ['ordenes_compra',      '(SELECT nombre FROM proveedores WHERE id = t.proveedor_id)', null],
     'compras_pago.php'         => ['ordenes_pago',        "CONCAT(t.beneficiario, ' — ', t.concepto)", null],
@@ -55,6 +56,7 @@ foreach (BUSQUEDA_PROCESOS as $modulo => [$tabla, $texto, $colEmpleado]) {
     if (!puedeAcceder($modulo)) continue;
     [$condPropios, $paramsPropios] = filtroPropios($modulo, 't');
     if ($colEmpleado === 'beneficiario') [$empleado, $join] = [SQL_BENEFICIARIO_GASTO, joinBeneficiarioGasto('t')];
+    elseif ($colEmpleado === 'solicitante_compra') [$empleado, $join] = [SQL_SOLICITANTE_COMPRA, joinSolicitanteCompra('t')];
     else {
         $empleado = $colEmpleado ? "CONCAT(e.nombre, ' ', e.apellidos)" : "''";
         $join = $colEmpleado ? "LEFT JOIN empleados e ON e.id = t.`$colEmpleado`" : '';

@@ -21,7 +21,7 @@ require_once __DIR__ . '/config/db.php';   // credenciales, conectarBD() y $pdoM
 require_once __DIR__ . '/config/functions.php';
 require_once __DIR__ . '/config/esquema.php';   // leerEsquema, cambiosEsquema, requisitosServidor
 
-const VERSION_BD = '1.43.0';
+const VERSION_BD = '1.62.0';
 
 // ── PASOS DE LA VERSIÓN ──────────────────────────────────────────────
 // 'base': 'central' o 'empresa' · 'pendiente': fn(PDO) → bool · 'aplicar': fn(PDO) → void
@@ -106,6 +106,13 @@ $PASOS = [
             $db->exec("INSERT IGNORE INTO configuracion (clave, valor, descripcion) VALUES
                 ('paso_subordinados_direccion', '1', 'actualizar_bd.php ya activó que los subordinados directos de Dirección Ejecutiva aprueben sus procesos')");
         },
+    ],
+    [
+        // Después de la columna del esquema (solicitud_compra.proveedor_id): config/esquema.php
+        'base' => 'empresa',
+        'descripcion' => 'Solicitudes de compra a nombre de un consultor con usuario: el empleado solicitante deja de ser obligatorio (1.62.0)',
+        'pendiente' => fn(PDO $db) => (bool)cambiosCompraConsultor($db),
+        'aplicar' => function (PDO $db) { foreach (cambiosCompraConsultor($db) as $sql) $db->exec($sql); },
     ],
 ];
 

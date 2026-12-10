@@ -952,7 +952,8 @@ CREATE TABLE `solicitud_compra` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `numero` varchar(20) NOT NULL,
   `fecha` date NOT NULL,
-  `solicitante_id` int(11) NOT NULL,
+  `solicitante_id` int(11) DEFAULT NULL,
+  `proveedor_id` int(11) DEFAULT NULL,
   `proyecto_id` int(11) DEFAULT NULL,
   `descripcion` varchar(300) NOT NULL,
   `justificacion` text DEFAULT NULL,
@@ -969,9 +970,11 @@ CREATE TABLE `solicitud_compra` (
   KEY `idx_fecha` (`fecha`),
   UNIQUE KEY `numero` (`numero`),
   KEY `solicitante_id` (`solicitante_id`),
+  KEY `idx_sc_proveedor` (`proveedor_id`),
   KEY `proyecto_id` (`proyecto_id`),
   KEY `aprobador_id` (`aprobador_id`),
   CONSTRAINT `solicitud_compra_ibfk_1` FOREIGN KEY (`solicitante_id`) REFERENCES `empleados` (`id`),
+  CONSTRAINT `fk_sc_proveedor` FOREIGN KEY (`proveedor_id`) REFERENCES `proveedores` (`id`),
   CONSTRAINT `solicitud_compra_ibfk_2` FOREIGN KEY (`proyecto_id`) REFERENCES `proyectos` (`id`) ON DELETE SET NULL,
   CONSTRAINT `solicitud_compra_ibfk_3` FOREIGN KEY (`aprobador_id`) REFERENCES `empleados` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
