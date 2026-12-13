@@ -11,6 +11,16 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.63.0 — 2026-12-12
+**Comprobante de pago de cada empleado junto a su voucher**
+- En las planillas de **sueldos**, **asignación** y **beneficios** aprobadas o pagadas, junto al nombre de cada empleado hay un clip 📎 para subir el **comprobante de pago en PDF** (copia del cheque o de la transferencia). Una vez subido se ve con el ícono verde, se puede abrir y quitar (✕); subir otro reemplaza al anterior. Lo sube quien puede ver la planilla, también ya pagada; lo quita o reemplaza quien lo subió o el Administrador.
+- Al **Descargar PDF** de los vouchers (de un empleado o de todos), el comprobante de cada empleado va en las hojas que siguen a su voucher. En pantalla se ve debajo de los vouchers. Si un voucher ocupara más de una hoja, los comprobantes van al final, en el orden de los empleados.
+- Algunos PDF con compresión moderna no se pueden unir: el sistema lo avisa al subirlo y en la vista del voucher, para imprimirlo aparte.
+- Se quitó del voucher el recuadro para pegar la copia del cheque o de la transferencia.
+- La planilla de asignación tiene ahora el botón para descargar el voucher de cada empleado.
+- Las firmas **Revisado** y **Autorizado** de los vouchers muestran el **cargo de la ficha del empleado** que firmó, en lugar de "Contabilidad" y "Administrador / Coordinador" fijos (el texto fijo queda si no tiene cargo o el paso está pendiente).
+- Los comprobantes se guardan como adjuntos de la planilla (no salen en "Documentos adjuntos"). No requiere ejecutar `actualizar_bd.php`.
+
 ## 1.62.1 — 2026-12-12
 **Cargos reales en las firmas de los formatos de viáticos**
 - En la **Solicitud de viáticos y otros gastos de viaje** (anticipo de viaje) y en la **Liquidación de viáticos y otros gastos de viaje**, las firmas de quien revisó y quien autorizó muestran el **cargo de su ficha de empleado**, en lugar de los textos fijos "Contabilidad" y "Administrador/Coordinador". El texto fijo queda solo si el empleado no tiene cargo registrado o si el paso aún no se ha dado.

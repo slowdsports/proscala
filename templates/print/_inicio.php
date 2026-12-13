@@ -409,8 +409,6 @@ table.items tfoot tr:last-child td {
 .memo-cuadro table.items tbody td, .memo-cuadro table.items thead th, .memo-cuadro table.items tfoot td { padding-left: 14px; padding-right: 14px; }
 .memo-aviso { margin: 10px 42px 0; padding: 6px 12px; font-size: 8pt; color: #856404; background: #fff3cd; border-radius: 6px; }
 /* Recibos de planilla con el formato del donante "Voucher o comprobante de pago" (_funciones.php) */
-.vp-copia { margin:8px 28px 0; height:24mm; border:1.5px dashed #cbd5e1; border-radius:8px; display:flex; align-items:center; justify-content:center;
-  color:#94a3b8; font-size:7.5pt; letter-spacing:.06em; text-transform:uppercase; background:#fcfdfe; }
 .vp-bloque { padding:6px 28px 4px; }
 .vp-top { display:grid; grid-template-columns:1fr 170px; gap:18px; align-items:start; }
 .vp-campos { width:100%; border-collapse:collapse; font-size:8.5pt; }

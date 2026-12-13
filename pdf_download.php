@@ -13,6 +13,7 @@ if (!puedeImprimirDocumento($pdo, $tipo, $id)) { http_response_code(403); die('N
 
 // ── Capturar HTML de print.php ────────────────────────────────────
 ob_start();
+$generandoPdf = true;   // las plantillas omiten lo que solo se ve en pantalla y carga del servidor (vistas de adjuntos)
 include __DIR__ . '/print.php';
 $html = ob_get_clean();
 
@@ -122,7 +123,8 @@ if (!file_exists($tmpPdf) || filesize($tmpPdf) === 0) {
 
 // ── Documentos adjuntos en PDF de la plantilla (cp.php: copia del cheque / transferencia) ──
 // Van como hojas siguientes; si no se pueden unir, el PDF sale sin ellos (la plantilla ya lo avisa).
-if (!empty($pdfAnexos)) unirPdfs($tmpPdf, $pdfAnexos);
+// Recibos de planilla (plv, pav, pbv): el comprobante de pago de cada empleado, tras su recibo.
+if (!empty($pdfAnexos) || !empty($pdfTrasHoja)) unirPdfs($tmpPdf, $pdfAnexos ?? [], $pdfTrasHoja ?? [], (int)($pdfHojas ?? 0));
 
 // ── Nombre del archivo ────────────────────────────────────────────
 $docNum  = preg_replace('/[^\w\-]/', '_', "$tipo-$id");

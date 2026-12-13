@@ -181,29 +181,34 @@ function datosVoucherPlanilla(PDO $pdo, string $tabla, int $id, string $docFirma
         return (string)$s->fetchColumn();
     };
     $nom = fn(int $i) => trim((string)($f[$i]['emp_nombre'] ?? ''));
+    // Cargo de la ficha del empleado que firmó (flujo o firmante configurado); sin él o con el paso
+    // pendiente, el cargo genérico del formato
+    $cargo = fn(int $i, string $formato) => $nom($i) === '' ? $formato
+        : (trim((string)($f[$i]['emp_cargo'] ?? '')) ?: $cargoDe($nom($i)) ?: $formato);
     return [
         'op'     => $op,
         'cheque' => $cheque,
         'linea'  => $op && $op['cta_nombre'] ? trim($op['cta_codigo'] . ' ' . $op['cta_nombre']) : '',
         'lugar'  => implode(', ', array_slice(array_map('trim', explode(',', $orgDir ?: 'Tegucigalpa, Honduras')), -2)),
-        'firmas' => [[$nom(0), $cargoDe($nom(0))], [$nom(1), 'Contabilidad'], [$nom(2), 'Administrador / Coordinador']],
+        'firmas' => [[$nom(0), $cargo(0, '')], [$nom(1), $cargo(1, 'Contabilidad')], [$nom(2), $cargo(2, 'Administrador / Coordinador')]],
     ];
 }
 
 /**
- * Parte de arriba del recibo con los campos del formato: espacio para la copia del cheque o de la
- * transferencia, lugar y fecha, nombre del empleado, monto y valor en letras, cuenta del proyecto,
+ * Parte de arriba del recibo con los campos del formato: lugar y fecha, nombre del empleado, monto
+ * y valor en letras, cuenta del proyecto,
  * número de cheque / transferencia, banco y cuenta del beneficiario, y el concepto (descripción del
  * gasto, nombre del proyecto y línea presupuestaria). Lo que el sistema no guarda (la cuenta
- * bancaria del proyecto) queda en línea en blanco para llenarse a mano.
+ * bancaria del proyecto) queda en línea en blanco para llenarse a mano. La copia del cheque o del
+ * comprobante de la transferencia es el PDF que se sube por empleado (comprobantesParaRecibos): va
+ * en las hojas siguientes al descargar el PDF.
  *   $v: fecha, nombre, cargo, monto, banco, cuenta, cheque, descripcion, proyecto, linea, lugar
  */
 function voucherPagoDonante(array $v): string {
     $h = fn($t) => htmlspecialchars((string)$t);
     $fecha = $v['fecha'] ? (int)date('j', strtotime($v['fecha'])) . ' de ' . nombreMes((int)date('n', strtotime($v['fecha']))) . ' de ' . date('Y', strtotime($v['fecha'])) : '';
     $campo = fn($l, $val, $extra = '') => "<tr><td class=\"l\">$l</td><td class=\"v\"$extra>" . ($val === '' ? '&nbsp;' : $val) . '</td></tr>';
-    return '<div class="vp-copia">Espacio para la copia del cheque o del comprobante de transferencia</div>'
-        . '<div class="vp-bloque"><div class="vp-top"><table class="vp-campos">'
+    return '<div class="vp-bloque" style="padding-top:10px"><div class="vp-top"><table class="vp-campos">'
         . $campo('Lugar y fecha', $h(trim($v['lugar'] . ($fecha ? ", $fecha" : ''), ', ')))
         . $campo('Nombre empleado / proveedor', '<strong>' . $h($v['nombre']) . '</strong>'
                  . (!empty($v['cargo']) ? ' <span style="color:#64748b">· ' . $h($v['cargo']) . '</span>' : ''))
@@ -220,6 +225,29 @@ function voucherPagoDonante(array $v): string {
         . $campo('Nombre del proyecto', $h($v['proyecto']))
         . $campo('Línea presupuestaria', $h($v['linea']))
         . '</table></div>';
+}
+
+/**
+ * Recibos de planilla: aviso (solo en pantalla) de los comprobantes de pago de los empleados y su
+ * vista, debajo de los recibos. Al descargar el PDF van tras el recibo de cada empleado.
+ *   $vistas: [[nombre del empleado, adjunto, legible]] (comprobantesParaRecibos)
+ */
+function vistaComprobantesRecibos(array $vistas, int $recibos): string {
+    if (!empty($GLOBALS['generandoPdf'])) return '';   // pdf_download.php: los comprobantes se unen al PDF
+    if (!$vistas) return '<div class="no-print memo-aviso" style="width:210mm;margin:16px auto 0;box-sizing:border-box">📎 '
+        . ($recibos === 1 ? 'Este empleado no tiene' : 'Ningún empleado tiene')
+        . ' el comprobante de pago (PDF) subido: súbalo con el clip 📎 junto a su nombre en la planilla y saldrá tras su recibo al descargar el PDF.</div>';
+    $html = '';
+    foreach ($vistas as [$nombre, $a, $legible]) {
+        $html .= '<div class="no-print" style="width:210mm;margin:24px auto 0;background:#fff;box-shadow:0 4px 30px rgba(0,0,0,.18)">'
+            . '<div style="padding:8px 14px;font-size:8.5pt;color:#374151;border-bottom:1px solid #e2e8f0">📎 Comprobante de pago de <strong>'
+            . htmlspecialchars($nombre) . '</strong> (' . htmlspecialchars($a['nombre']) . ') — '
+            . ($legible ? 'se agrega tras su recibo al usar <strong>Descargar PDF</strong>.'
+                        : '<span style="color:#b91c1c">este PDF no se puede unir al documento: imprímalo aparte.</span>') . '</div>'
+            . '<iframe src="' . BASE_URL . 'adjuntos.php?action=ver&amp;id=' . (int)$a['id'] . '" title="' . htmlspecialchars($a['nombre'])
+            . '" style="width:100%;height:270mm;border:0;display:block"></iframe></div>';
+    }
+    return $html;
 }
 
 /** Partida contable del recibo: [[cuenta, descripción, debe, haber], …] con sus totales (la columna en 0 sale vacía). */

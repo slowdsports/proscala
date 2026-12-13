@@ -43,6 +43,81 @@ const ADJUNTOS_SECCIONES = [
 ];
 const ADJUNTOS_IMAGENES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
+// Comprobante de pago de cada empleado en los recibos de una planilla (plv, pav, pbv): un PDF por
+// empleado (copia del cheque o comprobante de la transferencia), guardado como adjunto de la planilla
+// con la categoría COMPROBANTE_EMPLEADO . <empleado_id>. No sale en "Documentos adjuntos": se sube en
+// la fila del empleado y, al descargar el PDF de los recibos, va en las hojas que siguen a su recibo.
+const COMPROBANTE_EMPLEADO = 'Comprobante de pago · empleado ';
+const COMPROBANTE_PLANILLAS = [   // módulo => [tabla de detalle, columna de la planilla]
+    'planillas.php'            => ['planilla_detalle',            'periodo_id'],
+    'planillas_asignacion.php' => ['planilla_asignacion_detalle', 'asignacion_id'],
+    'planillas_beneficios.php' => ['planilla_beneficios_detalle', 'beneficio_id'],
+];
+
+function esComprobanteEmpleado(?string $categoria): bool {
+    return $categoria !== null && str_starts_with($categoria, COMPROBANTE_EMPLEADO);
+}
+
+/** Comprobantes de pago de los empleados de una planilla: [empleado_id => adjunto] (el más reciente). */
+function comprobantesEmpleados(PDO $pdo, string $modulo, int $id): array {
+    $tabla = tablaAdjuntos($modulo);
+    if (!$tabla || !isset(COMPROBANTE_PLANILLAS[$modulo])) return [];
+    $s = $pdo->prepare("SELECT a.*, u.nombre AS usuario FROM adjuntos a LEFT JOIN usuarios u ON u.id = a.usuario_id
+                        WHERE a.tabla = ? AND a.registro_id = ? AND a.categoria LIKE ? ORDER BY a.id");
+    $s->execute([$tabla, $id, COMPROBANTE_EMPLEADO . '%']);
+    $lista = [];
+    foreach ($s->fetchAll() as $a) $lista[(int)substr($a['categoria'], strlen(COMPROBANTE_EMPLEADO))] = $a;
+    return $lista;
+}
+
+/** ¿El empleado está en la planilla? */
+function empleadoEnPlanilla(PDO $pdo, string $modulo, int $id, int $empleadoId): bool {
+    if (!isset(COMPROBANTE_PLANILLAS[$modulo])) return false;
+    [$det, $fk] = COMPROBANTE_PLANILLAS[$modulo];
+    $s = $pdo->prepare("SELECT 1 FROM `$det` WHERE `$fk` = ? AND empleado_id = ? LIMIT 1");
+    $s->execute([$id, $empleadoId]);
+    return (bool)$s->fetchColumn();
+}
+
+/**
+ * Comprobantes de pago para los recibos impresos de una planilla ($detalle ya filtrado, en el orden
+ * de los recibos). Devuelve [porHoja, vistas]: porHoja = [índice del recibo => [ruta del PDF]] para
+ * pdf_download.php (unirPdfs, tras su recibo); vistas = [[nombre del empleado, adjunto, legible]]
+ * para verlos en pantalla.
+ */
+function comprobantesParaRecibos(PDO $pdo, string $modulo, int $id, array $detalle, string $campoNombre): array {
+    $comp = comprobantesEmpleados($pdo, $modulo, $id);
+    $porHoja = []; $vistas = [];
+    foreach (array_values($detalle) as $i => $d) {
+        $a = $comp[(int)$d['empleado_id']] ?? null;
+        if (!$a || !is_file($ruta = rutaAdjunto($a))) continue;
+        $legible = pdfLegible($ruta);
+        if ($legible) $porHoja[$i] = [$ruta];
+        $vistas[] = [$d[$campoNombre], $a, $legible];
+    }
+    return [$porHoja, $vistas];
+}
+
+/** Celda del comprobante de pago de un empleado en la tabla de la planilla (subir / ver / quitar). */
+function htmlComprobanteEmpleado(string $modulo, int $id, int $empleadoId, ?array $a, bool $quitar): string {
+    $datos = 'data-modulo="' . htmlspecialchars($modulo) . '" data-id="' . $id . '" data-emp="' . $empleadoId . '"';
+    if (!$a) return '<span class="comp-emp" ' . $datos . '><a href="#" class="ms-1" style="color:var(--text-2);font-size:.75rem" '
+        . 'title="Subir el comprobante de pago (PDF): se imprime junto a su voucher" onclick="ComprobanteEmp.elegir(this);return false">'
+        . '<i class="fas fa-paperclip"></i></a></span>';
+    $url = BASE_URL . 'adjuntos.php?action=ver&id=' . (int)$a['id'];
+    return '<span class="comp-emp" ' . $datos . '><a href="' . $url . '" target="_blank" rel="noopener" class="ms-1 text-success" style="font-size:.75rem" '
+        . 'title="Comprobante de pago: ' . htmlspecialchars($a['nombre']) . '"><i class="fas fa-receipt"></i></a>'
+        . ($quitar ? '<a href="#" class="ms-1 text-danger" style="font-size:.7rem" title="Quitar el comprobante de pago" '
+                     . 'onclick="ComprobanteEmp.quitar(this,' . (int)$a['id'] . ');return false"><i class="fas fa-xmark"></i></a>' : '')
+        . '</span>';
+}
+
+/** La celda en la fila del empleado; $comp: comprobantesEmpleados() de la planilla. */
+function celdaComprobanteEmpleado(PDO $pdo, string $modulo, int $id, int $empleadoId, array $comp): string {
+    $a = $comp[$empleadoId] ?? null;
+    return htmlComprobanteEmpleado($modulo, $id, $empleadoId, $a, $a && puedeQuitarAdjunto($pdo, $a, $modulo) === true);
+}
+
 /** Sección válida del proceso (ADJUNTOS_SECCIONES), o null. */
 function seccionAdjunto(string $modulo, ?string $categoria): ?string {
     return $categoria !== null && isset(ADJUNTOS_SECCIONES[$modulo][$categoria]) ? $categoria : null;
@@ -53,7 +128,8 @@ function seccionAdjunto(string $modulo, ?string $categoria): ?string {
  * fotos de las secciones del proceso). Los expedientes no tienen secciones.
  */
 function adjuntosPanel(PDO $pdo, string $modulo, int $id, ?string $seccion = null): array {
-    $lista = adjuntosDe($pdo, tablaAdjuntos($modulo), $id);
+    // Los comprobantes de pago de los empleados de una planilla van en su fila, no en el panel
+    $lista = array_values(array_filter(adjuntosDe($pdo, tablaAdjuntos($modulo), $id), fn($a) => !esComprobanteEmpleado($a['categoria'])));
     $secciones = array_keys(ADJUNTOS_SECCIONES[$modulo] ?? []);
     if (!$secciones) return $lista;
     return array_values(array_filter($lista, fn($a) => $seccion !== null
@@ -144,6 +220,7 @@ function puedeQuitarAdjunto(PDO $pdo, array $a, string $modulo) {
     if (tieneAccesoTotal()) return true;
     if ((int)$a['usuario_id'] !== (int)($_SESSION['usuario_id'] ?? 0)) return 'Solo quien subió el documento (o el Administrador) puede quitarlo.';
     if (!isset(EDICION_PROCESOS[$modulo])) return true;   // expediente: no se cierra
+    if (esComprobanteEmpleado($a['categoria'])) return true;   // el comprobante se sube ya pagada la planilla: se puede corregir
     return motivoCierre($pdo, $modulo, (int)$a['registro_id']) === null ? true
         : 'El proceso ya está cerrado: sus documentos solo los puede quitar el Administrador.';
 }
@@ -247,38 +324,48 @@ function pdfLegible(string $ruta): bool {
 }
 
 /**
- * Une al final de $pdf las páginas de los PDF $anexos (cada una en su tamaño), con mPDF/FPDI.
+ * Une a $pdf las páginas de los PDF $anexos (al final, cada una en su tamaño), con mPDF/FPDI.
+ * $trasHoja = [índice de hoja (desde 0) => [anexos]]: van detrás de esa hoja (el comprobante de
+ * pago tras el recibo de cada empleado). Solo si $pdf tiene exactamente $hojas páginas (cada
+ * recibo en una hoja); si no, para no separar un recibo de su comprobante, van al final en orden.
  * Devuelve los anexos que no se pudieron unir; si falla el propio $pdf, lo deja como estaba y
  * los devuelve todos.
  */
-function unirPdfs(string $pdf, array $anexos): array {
-    if (!$anexos) return [];
+function unirPdfs(string $pdf, array $anexos, array $trasHoja = [], int $hojas = 0): array {
+    $todos = array_merge($anexos, ...array_values($trasHoja));
+    if (!$todos) return [];
     $fallidos = [];
     $tmp = mpdfTempDir();   // antes del new: carga el autoload de mPDF
     try {
         $m = new \Mpdf\Mpdf(['tempDir' => $tmp, 'format' => 'A4']);
-        $agregar = function (string $archivo) use ($m) {
-            $n = $m->setSourceFile($archivo);
-            for ($p = 1; $p <= $n; $p++) {
-                $tpl = $m->importPage($p);
-                $t   = $m->getTemplateSize($tpl);
-                $m->AddPageByArray(['orientation' => $t['width'] > $t['height'] ? 'L' : 'P', 'sheet-size' => [$t['width'], $t['height']],
-                                    'margin-left' => 0, 'margin-right' => 0, 'margin-top' => 0, 'margin-bottom' => 0]);
-                $m->useTemplate($tpl, 0, 0, $t['width'], $t['height']);
-            }
+        $pagina = function (int $p) use ($m) {
+            $tpl = $m->importPage($p);
+            $t   = $m->getTemplateSize($tpl);
+            $m->AddPageByArray(['orientation' => $t['width'] > $t['height'] ? 'L' : 'P', 'sheet-size' => [$t['width'], $t['height']],
+                                'margin-left' => 0, 'margin-right' => 0, 'margin-top' => 0, 'margin-bottom' => 0]);
+            $m->useTemplate($tpl, 0, 0, $t['width'], $t['height']);
         };
-        $agregar($pdf);
-        foreach ($anexos as $a) {
+        $agregar = function (string $archivo) use ($m, $pagina, &$fallidos) {
             // Se prueba aparte: un anexo ilegible no debe dejar páginas a medias
-            if (!pdfLegible($a)) { $fallidos[] = $a; continue; }
-            $agregar($a);
+            if (!pdfLegible($archivo)) { $fallidos[] = $archivo; return; }
+            $n = $m->setSourceFile($archivo);
+            for ($p = 1; $p <= $n; $p++) $pagina($p);
+        };
+        $n = $m->setSourceFile($pdf);
+        $intercalar = $trasHoja && $n === $hojas;
+        for ($p = 1; $p <= $n; $p++) {
+            $m->setSourceFile($pdf);   // vuelve al documento tras un anexo
+            $pagina($p);
+            if ($intercalar) foreach ($trasHoja[$p - 1] ?? [] as $a) $agregar($a);
         }
+        if (!$intercalar) { ksort($trasHoja); foreach ($trasHoja as $lista) array_push($anexos, ...$lista); }
+        foreach ($anexos as $a) $agregar($a);
         $unido = $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
-        unset($m, $agregar); gc_collect_cycles();   // suelta $pdf (en Windows no se puede escribir abierto)
-        if ($unido === '' || file_put_contents($pdf, $unido) === false) return $anexos;
+        unset($m, $agregar, $pagina); gc_collect_cycles();   // suelta $pdf (en Windows no se puede escribir abierto)
+        if ($unido === '' || file_put_contents($pdf, $unido) === false) return $todos;
         return $fallidos;
     } catch (\Throwable $e) {
-        return $anexos;
+        return $todos;
     }
 }
 

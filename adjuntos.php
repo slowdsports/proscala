@@ -95,6 +95,40 @@ if ($action === 'subir') {
     jsonOk(['html' => htmlAdjuntos($pdo, $modulo, $id, $seccion), 'total' => count(adjuntosPanel($pdo, $modulo, $id, $seccion)), 'parcial' => (bool)$errores], $msg);
 }
 
+// ── Comprobante de pago de un empleado de una planilla (config/adjuntos.php, COMPROBANTE_EMPLEADO) ──
+// Un PDF por empleado: el nuevo reemplaza al anterior (si quien sube puede quitarlo).
+if ($action === 'subir_comprobante') {
+    $modulo = (string)($_POST['modulo'] ?? '');
+    $id     = (int)($_POST['registro_id'] ?? 0);
+    $empId  = (int)($_POST['empleado_id'] ?? 0);
+    if (!isset(COMPROBANTE_PLANILLAS[$modulo]) || !puedeVerProceso($pdo, $modulo, $id)) jsonErr('Planilla no encontrada.', 404);
+    if (!empleadoEnPlanilla($pdo, $modulo, $id, $empId)) jsonErr('El empleado no está en esta planilla.', 404);
+    $tabla = tablaAdjuntos($modulo);
+    $a = archivosSubidos('archivos')[0] ?? null;
+    if (!$a) jsonErr('No se recibió el archivo. Si es muy grande, el servidor pudo rechazarlo (máximo ' . adjuntosMaxMb() . ' MB).');
+    if ($a['error'] === UPLOAD_ERR_OK && is_uploaded_file($a['tmp']) && (tipoAdjunto($a['tmp'], $a['nombre'])[0] ?? '') !== 'application/pdf') {
+        jsonErr("{$a['nombre']}: el comprobante de pago debe ser un PDF.");
+    }
+    $anterior = comprobantesEmpleados($pdo, $modulo, $id)[$empId] ?? null;
+    if ($anterior && ($motivo = puedeQuitarAdjunto($pdo, $anterior, $modulo)) !== true) jsonErr('Ya hay un comprobante de pago de este empleado. ' . $motivo, 403);
+    $r = guardarAdjunto($pdo, $tabla, $id, $a, null, COMPROBANTE_EMPLEADO . $empId);
+    if ($r !== true) jsonErr("{$a['nombre']}: $r.");
+    if ($anterior) {
+        $pdo->prepare("DELETE FROM adjuntos WHERE id = ?")->execute([$anterior['id']]);
+        @unlink(rutaAdjunto($anterior));
+    }
+    $nuevo = comprobantesEmpleados($pdo, $modulo, $id)[$empId];
+    $s = $pdo->prepare("SELECT CONCAT(nombre,' ',apellidos) FROM empleados WHERE id = ?");
+    $s->execute([$empId]);
+    $empNombre = (string)$s->fetchColumn();
+    registrarEvento($pdo, 'ADJUNTAR', ['modulo' => $modulo, 'tabla' => $tabla, 'registro_id' => $id,
+        'detalle' => "Comprobante de pago de $empNombre: {$a['nombre']}" . ($anterior ? " (reemplaza a {$anterior['nombre']})" : '')]);
+    $legible = pdfLegible(rutaAdjunto($nuevo));
+    jsonOk(['html' => htmlComprobanteEmpleado($modulo, $id, $empId, $nuevo, true), 'legible' => $legible],
+        $legible ? 'Comprobante de pago guardado: sale tras el voucher del empleado al descargar el PDF.'
+                 : 'Comprobante guardado, pero este PDF no se puede unir al voucher (formato que el sistema no lee): imprímalo aparte o súbalo guardado de nuevo como PDF.');
+}
+
 // ── Quitar ────────────────────────────────────────────────────────
 if ($action === 'quitar') {
     [$a, $modulo] = adjuntoPermitido($pdo, (int)($_POST['id'] ?? 0), true);
@@ -107,6 +141,10 @@ if ($action === 'quitar') {
     @unlink(rutaAdjunto($a));
     registrarEvento($pdo, 'QUITAR_ADJUNTO', ['modulo' => $modulo, 'tabla' => $a['tabla'], 'registro_id' => $a['registro_id'],
         'detalle' => "Quitó el adjunto: {$a['nombre']}"]);
+    if (esComprobanteEmpleado($a['categoria'])) {   // celda del empleado en la planilla
+        $empId = (int)substr($a['categoria'], strlen(COMPROBANTE_EMPLEADO));
+        jsonOk(['html' => htmlComprobanteEmpleado($modulo, (int)$a['registro_id'], $empId, null, false)], 'Comprobante de pago quitado.');
+    }
     $seccion = seccionAdjunto($modulo, $a['categoria']);
     jsonOk(['html' => htmlAdjuntos($pdo, $modulo, (int)$a['registro_id'], $seccion), 'total' => count(adjuntosPanel($pdo, $modulo, (int)$a['registro_id'], $seccion))], 'Documento quitado.');
 }

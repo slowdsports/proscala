@@ -454,6 +454,9 @@ include __DIR__ . '/includes/header.php';
           $editarPl = puedeEditar($pdo, 'planillas.php', (int)$periodo['id']) === true;
           $canEdit = $editarPl && in_array($periodo['estado'], ['procesada','aprobada']);
           $canDist = $editarPl && $periodo['estado'] !== 'pagada';
+          // Comprobante de pago (PDF) de cada empleado, para imprimirlo con su voucher (aprobada o pagada)
+          $conVouchers = in_array($periodo['estado'], ['aprobada', 'pagada'], true);
+          $compEmp = $conVouchers ? comprobantesEmpleados($pdo, 'planillas.php', (int)$periodo['id']) : [];
           foreach ($detalle as $d): ?>
           <tr>
             <td><?= $i++ ?></td>
@@ -463,6 +466,7 @@ include __DIR__ . '/includes/header.php';
                  target="_blank" title="Descargar voucher PDF" class="ms-1" style="color:var(--text-2);font-size:.75rem">
                 <i class="fas fa-file-pdf"></i>
               </a>
+              <?php if ($conVouchers) echo celdaComprobanteEmpleado($pdo, 'planillas.php', (int)$periodo['id'], (int)$d['empleado_id'], $compEmp); ?>
             </td>
             <td><?= htmlspecialchars($d['cargo']) ?></td>
             <td style="white-space:nowrap">

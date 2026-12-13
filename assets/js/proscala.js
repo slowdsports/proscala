@@ -1367,6 +1367,47 @@ const Adjuntos = {
     } catch (e) { Toast.show(e.message, 'error'); }
   },
 };
+// ── Comprobante de pago (PDF) de un empleado en la tabla de una planilla (adjuntos.php) ──
+// Se imprime tras el voucher del empleado al descargar el PDF de los recibos (plv, pav, pbv).
+const ComprobanteEmp = {
+  elegir(link) {
+    const celda = link.closest('.comp-emp');
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'application/pdf,.pdf';
+    input.onchange = () => { if (input.files[0]) this.subir(celda, input.files[0]); };
+    input.click();
+  },
+  async subir(celda, file) {
+    const fd = new FormData();
+    fd.append('_action', 'subir_comprobante');
+    fd.append('modulo', celda.dataset.modulo);
+    fd.append('registro_id', celda.dataset.id);
+    fd.append('empleado_id', celda.dataset.emp);
+    fd.append('csrf_token', document.querySelector('meta[name="csrf"]')?.content || '');
+    fd.append('archivos[]', file);
+    celda.style.opacity = '.4';
+    try {
+      const r = await post('adjuntos.php', fd);
+      celda.outerHTML = r.html;
+      Toast.show(r.message, r.legible ? 'success' : 'warning', r.legible ? undefined : 10000);
+    } catch (e) {
+      celda.style.opacity = '';
+      Toast.show(e.message === 'HTTP 413' ? `${file.name}: demasiado grande para el servidor` : e.message, 'error');
+    }
+  },
+  async quitar(link, id) {
+    if (!await confirmar('El archivo se borrará y el voucher saldrá sin él.', { titulo: '¿Quitar el comprobante de pago?', aceptar: 'Quitar', peligro: true })) return;
+    const fd = new FormData();
+    fd.append('_action', 'quitar');
+    fd.append('id', id);
+    fd.append('csrf_token', document.querySelector('meta[name="csrf"]')?.content || '');
+    try {
+      const r = await post('adjuntos.php', fd);
+      link.closest('.comp-emp').outerHTML = r.html;
+      Toast.show(r.message, 'success');
+    } catch (e) { Toast.show(e.message, 'error'); }
+  },
+};
 // ── Adjuntos al llenar un formulario (includes/adjuntos_form.php) ──
 // Los archivos quedan en el navegador hasta guardar. Cada módulo envía su formulario con
 // post(); al detectar que el envío viene de un formulario con adjuntos pendientes y que se

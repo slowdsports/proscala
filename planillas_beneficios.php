@@ -280,7 +280,10 @@ include __DIR__ . '/includes/header.php';
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($detalle as $i => $d): ?>
+        <?php // Comprobante de pago (PDF) de cada empleado, para imprimirlo con su voucher (aprobada o pagada)
+        $conVouchers = in_array($periodo['estado'], ['aprobada', 'pagada'], true);
+        $compEmp = $conVouchers ? comprobantesEmpleados($pdo, 'planillas_beneficios.php', (int)$id) : [];
+        foreach ($detalle as $i => $d): ?>
         <tr>
           <td class="text-center text-muted"><?= $i + 1 ?></td>
           <td>
@@ -289,6 +292,7 @@ include __DIR__ . '/includes/header.php';
                target="_blank" title="Descargar voucher PDF" class="ms-1" style="color:var(--text-2);font-size:.75rem">
               <i class="fas fa-file-pdf"></i>
             </a>
+            <?php if ($conVouchers) echo celdaComprobanteEmpleado($pdo, 'planillas_beneficios.php', (int)$id, (int)$d['empleado_id'], $compEmp); ?>
           </td>
           <td style="font-size:.8rem;color:var(--text-2)"><?= htmlspecialchars($d['cargo'] ?? '') ?></td>
           <td style="white-space:nowrap">

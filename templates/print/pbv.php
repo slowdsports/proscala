@@ -22,6 +22,9 @@ if (isset($_GET['emp_id'])) {
     $vEmp    = (int)$_GET['emp_id'];
     $detalle = array_values(array_filter($detalle, fn($d) => ($d['empleado_id'] ?? 0) === $vEmp));
 }
+// Comprobante de pago (PDF) de cada empleado: tras su recibo al descargar (pdf_download.php)
+[$pdfTrasHoja, $compVistas] = comprobantesParaRecibos($pdo, 'planillas_beneficios.php', $id, $detalle, 'emp_nombre');
+$pdfHojas = count($detalle);
 
 require __DIR__ . '/_inicio.php';
 ?>
@@ -73,4 +76,5 @@ foreach ($detalle as $i => $d):
 </div>
 <?php endforeach; ?>
 </div><!-- #all-pages pbv -->
+<?= vistaComprobantesRecibos($compVistas, count($detalle)) ?>
 <?php require __DIR__ . '/_fin.php';
