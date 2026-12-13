@@ -13,15 +13,6 @@ $safeNum     = preg_replace('/[^\w\-]/', '_', "$tipo-$docNum");
 $filename    = "Proscala-{$safeNum}.pdf";
 ?>
 
-// ── Hora local del dispositivo en todos los footers ───────────────
-(function() {
-  const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  const ts  = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear()
-            + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
-  document.querySelectorAll('.gen-ts').forEach(el => el.textContent = ts);
-})();
-
 const spinSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="animation:spin 1s linear infinite"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>';
 const dlSvg   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>';
 

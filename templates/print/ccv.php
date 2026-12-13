@@ -80,7 +80,6 @@ $dec = fn(?float $v, int $d = 2) => $v === null ? '' : number_format($v, $d);
 .section-head { padding-top:5px; padding-bottom:5px; }
 .signatures { margin-top:14px; }
 .sig-line { margin-top:26px; }
-.doc-footer { margin-top:10px; }
 .ccv-datos { display:grid; grid-template-columns: repeat(4, 1fr); gap:4px 20px; }
 .ccv-datos .meta-value { min-height: 1.4em; }
 .ccv-tabla { width:100%; border-collapse:collapse; font-size:7.5pt; }

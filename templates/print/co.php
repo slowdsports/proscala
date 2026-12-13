@@ -106,7 +106,6 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
   table.cmp td.txt .memo-edit { display:block; min-width:0; text-align:left; font-family:inherit; white-space:normal; }
   .sc-num { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; margin-right:7px; border-radius:50%;
     background:#0D3F6A; color:#fff; font-size:6.8pt; font-weight:800; letter-spacing:0; }
-  .doc-footer { margin-top:6px; }
   .co-comision .nota { font-size:6.8pt; font-weight:400; letter-spacing:0; text-transform:none; }
   .co-comision { display:flex; justify-content:space-between; gap:12px; margin:6px 28px 0; font-size:7pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#64748b; }
   .signatures { margin-top:4px; }

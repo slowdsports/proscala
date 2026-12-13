@@ -58,10 +58,6 @@ foreach ($detalle as $i => $d):
       . ', declaro haber recibido la suma de <strong>' . lps($d['monto']) . '</strong> en concepto de <em>' . htmlspecialchars($d['concepto']) . '</em>, en conformidad con lo indicado.'); ?>
 
   <div class="spacer"></div>
-  <div class="doc-footer">
-    <div class="footer-left"><?= htmlspecialchars($org) ?><br>Generado el <span class="gen-ts"></span> — Sistema de Administración Proscala</div>
-    <div class="footer-right">ASIGNACIÓN <?= htmlspecialchars($doc['numero']) ?> — <?= htmlspecialchars($d['emp_nombre']) ?></div>
-  </div>
   <div class="bottom-bar"></div>
 </div>
 <?php endforeach; ?>

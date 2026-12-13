@@ -97,7 +97,6 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
 .doc-header { padding-top:12px; padding-bottom:10px; }
 .meta-section { padding-top:8px; padding-bottom:8px; }
 .section-head { padding-top:5px; padding-bottom:5px; }
-.doc-footer { margin-top:8px; }
 .cp-anexo { padding:12px 28px 0; text-align:center; }
 .cp-anexo img { max-width:100%; max-height:215mm; object-fit:contain; border:1px solid #e2e8f0; border-radius:4px; }
 .cp-anexo .n { font-size:7pt; color:#64748b; margin-top:4px; }

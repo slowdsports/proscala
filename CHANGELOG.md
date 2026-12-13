@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.63.1 — 2026-12-12
+**Documentos impresos sin pie de página**
+- Los documentos de `print.php` (y sus PDF) ya no llevan el pie con la organización y el RTN, "Generado el … — Sistema de Administración Proscala" y el tipo y número del documento. La hoja termina con la barra de color; el RTN sigue en el encabezado.
+
 ## 1.63.0 — 2026-12-12
 **Comprobante de pago de cada empleado junto a su voucher**
 - En las planillas de **sueldos**, **asignación** y **beneficios** aprobadas o pagadas, junto al nombre de cada empleado hay un clip 📎 para subir el **comprobante de pago en PDF** (copia del cheque o de la transferencia). Una vez subido se ve con el ícono verde, se puede abrir y quitar (✕); subir otro reemplaza al anterior. Lo sube quien puede ver la planilla, también ya pagada; lo quita o reemplaza quien lo subió o el Administrador.

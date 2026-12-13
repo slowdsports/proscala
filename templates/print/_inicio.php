@@ -341,18 +341,8 @@ table.items tfoot tr:last-child td {
   margin-top: 1px;
 }
 
-/* ── Footer ──────────────────────────────────────────────────────── */
+/* ── Pie de la hoja: solo la barra de color (sin texto) ──────────── */
 .spacer { flex: 1; }
-.doc-footer {
-  margin-top: 24px;
-  padding: 10px 28px;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.footer-left { font-size: 7pt; color: #94a3b8; }
-.footer-right { font-size: 7pt; color: #94a3b8; text-align: right; }
 .bottom-bar {
   height: 4px;
   background: linear-gradient(90deg, #E53935 0%, #1B6BA8 100%);

@@ -68,10 +68,6 @@ foreach ($detalle as $i => $d):
       . $doc['anio'] . '</strong>, en conformidad con lo indicado' . ($tieneDist ? ', incluida la distribución por proyecto.' : '.')); ?>
 
   <div class="spacer"></div>
-  <div class="doc-footer">
-    <div class="footer-left"><?= htmlspecialchars($org) ?><br>Generado el <span class="gen-ts"></span> — Sistema de Administración Proscala</div>
-    <div class="footer-right"><?= htmlspecialchars($pbvLabel) ?> <?= $doc['anio'] ?> — <?= htmlspecialchars($d['emp_nombre']) ?></div>
-  </div>
   <div class="bottom-bar"></div>
 </div>
 <?php endforeach; ?>

@@ -412,10 +412,6 @@ require __DIR__ . '/_pagina_fin.php'; ?>
   <!-- Solo lo firma el empleado que recibió el viático (arriba): sin las firmas del flujo -->
 
   <div class="spacer"></div>
-  <div class="doc-footer">
-    <div class="footer-left"><?= htmlspecialchars($org) ?><br>Generado el <span class="gen-ts"></span> — Sistema de Administración Proscala</div>
-    <div class="footer-right">VOUCHER ALIMENTACIÓN — <?= htmlspecialchars($doc['numero']) ?></div>
-  </div>
   <div class="bottom-bar"></div>
 </div>
 <?php endif; /* sgHasAlim */ ?>
