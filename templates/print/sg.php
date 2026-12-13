@@ -65,11 +65,7 @@ if ($sgViaje):
       'Otros gastos'           => count($gastos['conceptos']) > 2 + (int)$gastos['combustible'] + (int)$gastos['peajes'],
       'Informe de gira'        => trim((string)($doc['reporte_actividades'] ?? '')) !== '',
   ];
-  $fLV = [
-      ['etiqueta' => ($esConsultor ? 'Nombre y firma del consultor' : 'Nombre y firma del empleado') . ' · ' . $depto, 'emp_nombre' => $doc['emp_nombre']],
-      ['etiqueta' => 'Firma y sello · Contabilidad',              'emp_nombre' => trim((string)($fSG[1]['emp_nombre'] ?? '')) ?: ' '],
-      ['etiqueta' => 'Firma y sello · Administrador/Coordinador', 'emp_nombre' => trim((string)($fSG[2]['emp_nombre'] ?? '')) ?: ' '],
-  ];
+  $fLV = firmasFormatoViaticos($fSG, $doc, $esConsultor, $depto);
   $th2 = 'style="text-align:center;border-bottom:1px solid rgba(255,255,255,.25)"';
 ?>
 

@@ -41,12 +41,8 @@ if ($gvViaje):
   $desglose = desgloseViaticos($pdo, $doc);   // el mismo desglose del memorándum de solicitud de viáticos
   $fmtCorta = fn($f) => $f ? date('d/m/y', strtotime($f)) : '—';
   $depto    = $esConsultor ? 'Consultor externo' : (trim((string)$doc['emp_departamento']) ?: '—');
-  // Firmas del formato: el empleado, Contabilidad (quien revisa) y Administrador/Coordinador (quien autoriza)
-  $fSV = [
-      ['etiqueta' => ($esConsultor ? 'Nombre y firma del consultor' : 'Nombre y firma del empleado') . ' · ' . $depto, 'emp_nombre' => $doc['emp_nombre']],
-      ['etiqueta' => 'Firma y sello · Contabilidad',              'emp_nombre' => trim((string)($fGV[1]['emp_nombre'] ?? '')) ?: ' '],
-      ['etiqueta' => 'Firma y sello · Administrador/Coordinador', 'emp_nombre' => trim((string)($fGV[2]['emp_nombre'] ?? '')) ?: ' '],
-  ];
+  // Firmas del formato: el empleado, quien revisa y quien autoriza, con el cargo de su ficha de empleado
+  $fSV = firmasFormatoViaticos($fGV, $doc, $esConsultor, $depto);
 ?>
 
   <div class="section-head">Datos del empleado</div>

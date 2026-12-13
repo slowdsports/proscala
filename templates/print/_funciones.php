@@ -124,6 +124,25 @@ function desgloseViaticos(PDO $pdo, array $gv, ?int $liquidacionId = null): arra
             'combustible' => $combustible, 'peajes' => $peajes];
 }
 
+/**
+ * Firmas de los formatos del donante de viáticos (solicitud gv y liquidación sg): el beneficiario,
+ * quien revisó y quien autorizó en el flujo, cada uno con el cargo de su ficha de empleado. Sin cargo
+ * registrado o con el paso pendiente, el cargo genérico del formato.
+ *   $f    firmas del flujo (firmasFlujo)   $doc  el documento (emp_nombre, emp_cargo)
+ */
+function firmasFormatoViaticos(array $f, array $doc, bool $esConsultor, string $depto): array {
+    $empCargo = $esConsultor ? '' : trim((string)($doc['emp_cargo'] ?? ''));
+    $res = [['etiqueta' => ($esConsultor ? 'Nombre y firma del consultor · Consultor externo'
+                                         : 'Nombre y firma del empleado · ' . ($empCargo ?: $depto)),
+             'emp_nombre' => $doc['emp_nombre']]];
+    foreach ([1 => 'Contabilidad', 2 => 'Administrador/Coordinador'] as $i => $cargoFormato) {
+        $nombre = trim((string)($f[$i]['emp_nombre'] ?? ''));
+        $cargo  = $nombre !== '' ? trim((string)($f[$i]['emp_cargo'] ?? '')) : '';
+        $res[] = ['etiqueta' => 'Firma y sello · ' . ($cargo ?: $cargoFormato), 'emp_nombre' => $nombre ?: "\u{00A0}"];
+    }
+    return $res;
+}
+
 function sigBlock(array $fs, string $cls = 'cols-3', string $sty = ''): string {
     if (empty($fs)) return '';
     $attr = $sty ? " style=\"{$sty}\"" : '';

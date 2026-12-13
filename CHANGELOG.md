@@ -11,6 +11,11 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.62.1 — 2026-12-12
+**Cargos reales en las firmas de los formatos de viáticos**
+- En la **Solicitud de viáticos y otros gastos de viaje** (anticipo de viaje) y en la **Liquidación de viáticos y otros gastos de viaje**, las firmas de quien revisó y quien autorizó muestran el **cargo de su ficha de empleado**, en lugar de los textos fijos "Contabilidad" y "Administrador/Coordinador". El texto fijo queda solo si el empleado no tiene cargo registrado o si el paso aún no se ha dado.
+- La firma del empleado que pide el anticipo muestra su cargo (o su departamento si no tiene cargo); la del consultor sigue diciendo "Consultor externo".
+
 ## 1.62.0 — 2026-12-10
 **Consultores como solicitantes de una Solicitud de Compra**
 - En **Solicitud de Compra**, la lista **Solicitante** ofrece, además de los empleados, a los **consultores con usuario del sistema** (proveedores de categoría Consultor con acceso activo), en su propio grupo *Consultores*.
