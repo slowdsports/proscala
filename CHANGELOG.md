@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.63.2 — 2026-12-14
+**Firmas de la orden de pago como las de la orden de compra**
+- Las firmas de la orden de pago impresa muestran el paso y el **cargo de la ficha del empleado** que lo dio (Elaborado / Revisado / Autorizado por · cargo), con el nombre de la organización debajo, igual que la orden de compra. Sin cargo registrado o con el paso pendiente, el cargo genérico del formato (Asistente administrativo, Contabilidad, Administrador / Coordinador).
+
 ## 1.63.1 — 2026-12-12
 **Documentos impresos sin pie de página**
 - Los documentos de `print.php` (y sus PDF) ya no llevan el pie con la organización y el RTN, "Generado el … — Sistema de Administración Proscala" y el tipo y número del documento. La hoja termina con la barra de color; el RTN sigue en el encabezado.
