@@ -143,6 +143,28 @@ function firmasFormatoViaticos(array $f, array $doc, bool $esConsultor, string $
     return $res;
 }
 
+/**
+ * Firmas del flujo con el formato de la orden de compra: "Paso · cargo", con el cargo de la ficha del
+ * empleado que firmó; sin cargo registrado o con el paso pendiente, el cargo genérico del formato.
+ *   $f      firmas del flujo (firmasFlujo)
+ *   $pasos  [[paso, cargo del formato] × 3], p. ej. [['Elaborado por', 'Asistente administrativo'], …]
+ */
+function firmasConCargo(array $f, array $pasos): array {
+    $res = [];
+    foreach ($pasos as $i => [$paso, $cargoFormato]) {
+        $nombre = trim((string)($f[$i]['emp_nombre'] ?? ''));
+        $cargo  = $nombre !== '' ? trim((string)($f[$i]['emp_cargo'] ?? '')) : '';
+        $res[] = ['etiqueta' => $paso . ' · ' . ($cargo ?: $cargoFormato), 'emp_nombre' => $nombre ?: "\u{00A0}"];   // sin nombre: espacio fijo, la línea a la misma altura
+    }
+    return $res;
+}
+
+/** Nombre de la organización bajo cada firma (después de sigBlock con firmasConCargo). */
+function organizacionFirmas(string $org, int $n = 3): string {
+    return "<div style=\"display:grid;grid-template-columns:repeat({$n},1fr);gap:20px;margin:2px 28px 0;text-align:center;font-size:7pt;font-weight:700;color:#0D3F6A\">"
+         . str_repeat('<div>' . htmlspecialchars($org) . '</div>', $n) . '</div>';
+}
+
 function sigBlock(array $fs, string $cls = 'cols-3', string $sty = ''): string {
     if (empty($fs)) return '';
     $attr = $sty ? " style=\"{$sty}\"" : '';

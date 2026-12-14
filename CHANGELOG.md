@@ -11,6 +11,11 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.63.3 — 2026-12-14
+**Firmas de la solicitud de gastos como las de la orden de compra**
+- Las firmas de la solicitud de gastos impresa (y de la liquidación de un anticipo de compra) muestran el paso y el **cargo de la ficha del empleado** que lo dio, con el nombre de la organización debajo, igual que la orden de compra y la orden de pago. Sin cargo registrado o con el paso pendiente: el cargo del beneficiario (o "Solicitante") en la primera firma, Contabilidad y Administrador / Coordinador en las otras.
+- La liquidación de viáticos de un viaje no cambia: ya tenía los cargos reales en el formato del donante.
+
 ## 1.63.2 — 2026-12-14
 **Firmas de la orden de pago como las de la orden de compra**
 - Las firmas de la orden de pago impresa muestran el paso y el **cargo de la ficha del empleado** que lo dio (Elaborado / Revisado / Autorizado por · cargo), con el nombre de la organización debajo, igual que la orden de compra. Sin cargo registrado o con el paso pendiente, el cargo genérico del formato (Asistente administrativo, Contabilidad, Administrador / Coordinador).

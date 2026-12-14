@@ -42,12 +42,7 @@ $orgNom = $orgFull ?: $org;
 // Firmas del flujo con el cargo de cada empleado (ficha del empleado); sin cargo registrado o con
 // el paso pendiente, el cargo genérico del formato
 $fOC = firmasFlujo($pdo, loadFirmantes($pdo, 'oc'), 'compras_orden.php', $id);
-$fFormato = [];
-foreach ([['Elaborado por', 'Asistente administrativo'], ['Revisado por', 'Contabilidad'], ['Aprobado por', 'Administrador / Coordinador / Director']] as $i => [$paso, $cargoFormato]) {
-    $nombre = trim((string)($fOC[$i]['emp_nombre'] ?? ''));
-    $cargo  = $nombre !== '' ? trim((string)($fOC[$i]['emp_cargo'] ?? '')) : '';
-    $fFormato[] = ['etiqueta' => $paso . ' · ' . ($cargo ?: $cargoFormato), 'emp_nombre' => $nombre ?: "\u{00A0}"];   // sin nombre: espacio fijo, la línea a la misma altura
-}
+$fFormato = firmasConCargo($fOC, [['Elaborado por', 'Asistente administrativo'], ['Revisado por', 'Contabilidad'], ['Aprobado por', 'Administrador / Coordinador / Director']]);
 
 require __DIR__ . '/_inicio.php';
 require __DIR__ . '/_pagina_inicio.php';
@@ -156,7 +151,7 @@ require __DIR__ . '/_pagina_inicio.php';
   </div>
 
   <?= sigBlock($fFormato) ?>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:2px 28px 0;text-align:center;font-size:7pt;font-weight:700;color:#0D3F6A"><?php for ($i = 0; $i < 3; $i++): ?><div><?= htmlspecialchars($org) ?></div><?php endfor; ?></div>
+  <?= organizacionFirmas($org) ?>
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>
 <?php require __DIR__ . '/_fin.php';

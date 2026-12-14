@@ -33,6 +33,14 @@ $fSG = loadFirmantes($pdo, 'sg');
 if (!empty($doc['firmante1_id'])) $fSG = firmante1Documento($pdo, $fSG, $doc['firmante1_id']);
 elseif ($doc['proveedor_id']) $fSG[0] = ['posicion' => 1, 'etiqueta' => $fSG[0]['etiqueta'] ?? 'Solicitado por', 'emp_nombre' => $doc['emp_nombre']];   // lo pidió el consultor
 $fSG = firmasFlujo($pdo, $fSG, 'gastos_solicitud.php', $id);
+// Solicitud de gastos (y liquidación de un anticipo de compra): firmas con el cargo de cada empleado,
+// como la orden de compra. La firma #1 sin cargo en el flujo: el del beneficiario si es él quien firma
+$solicita = trim((string)($fSG[0]['emp_nombre'] ?? ''));
+$fFormato = firmasConCargo($fSG, [
+    [($fSG[0]['etiqueta'] ?? '') ?: 'Elaborado por', $solicita === trim((string)$doc['emp_nombre']) && $doc['emp_cargo'] ? $doc['emp_cargo'] : 'Solicitante'],
+    ['Revisado por', 'Contabilidad'],
+    ['Autorizado por', 'Administrador / Coordinador'],
+]);
 
 // Liquidación con viáticos de alimentación: segunda página con su voucher
 $sgHasAlim = ($doc['monto_alimentacion'] ?? 0) > 0;
@@ -313,7 +321,8 @@ if ($sgViaje):
     </table>
   </div>
 
-  <?= sigBlock($fSG) ?>
+  <?= sigBlock($fFormato) ?>
+  <?= organizacionFirmas($org) ?>
 
 <?php endif; /* sgViaje */
 require __DIR__ . '/_pagina_fin.php'; ?>
