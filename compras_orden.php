@@ -68,7 +68,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$ocId,$it['descripcion'],$it['unidad']??'',$it['cantidad']??1,$it['precio']??0,$it['total']??0,$it['cuenta_id']??null]);
             }
             $pdo->commit();
-            jsonOk(['id'=>$ocId],'Orden de Compra creada.');
+            jsonOk(['id'=>(int)$ocId], (int)($_POST['id'] ?? 0) ? 'Orden de compra actualizada.' : 'Orden de Compra creada.');
         } catch(\Exception $e){ $pdo->rollBack(); jsonErr($e->getMessage()); }
     }
     if ($_act === 'cambiar_estado') {
@@ -414,7 +414,7 @@ document.getElementById('form-oc')?.addEventListener('submit',function(e){
   });
   document.getElementById('items-json').value=JSON.stringify(items);
   post('compras_orden.php',new FormData(this)).then(r=>{
-    if(r.success){Toast.show(r.message,'success');setTimeout(()=>Nav.ir('compras_orden.php'), 1200);}
+    if(r.success){Toast.show(r.message,'success');setTimeout(()=>Nav.ir('compras_orden.php?action=ver&id='+r.id), 1200);}
     else Toast.show(r.message,'error');
   }).catch(e=>Toast.show(e.message||'No se pudo guardar.','error',8000));
 });

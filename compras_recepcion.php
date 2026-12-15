@@ -277,7 +277,7 @@ document.getElementById('form-nr')?.addEventListener('submit',function(e){
   });
   document.getElementById('items-json').value=JSON.stringify(items);
   post('compras_recepcion.php',new FormData(this)).then(r=>{
-    if(r.success){Toast.show(r.message,'success');setTimeout(()=>Nav.ir('compras_recepcion.php'), 1200);}
+    if(r.success){Toast.show(r.message,'success');setTimeout(()=>Nav.ir('compras_recepcion.php?action=ver&id='+r.id), 1200);}
     else Toast.show(r.message,'error');
   }).catch(e=>Toast.show(e.message||'No se pudo guardar.','error',8000));
 });

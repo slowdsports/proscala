@@ -424,7 +424,7 @@ document.getElementById('form-sg')?.addEventListener('submit', function(e) {
   document.getElementById('monto_total').value = total.toFixed(2);
   const fd = new FormData(this);
   post('gastos_solicitud.php', fd).then(r => {
-    if (r.success) { Toast.show(r.message,'success'); setTimeout(()=>Nav.ir('gastos_solicitud.php'), 1200); }
+    if (r.success) { Toast.show(r.message,'success'); setTimeout(()=>Nav.ir('gastos_solicitud.php?action=ver&id='+r.id), 1200); }
     else Toast.show(r.message,'error');
   }).catch(()=>Toast.show('Error de conexión','error'));
 });

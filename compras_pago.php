@@ -33,7 +33,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($opId) {
                 $pdo->prepare("UPDATE ordenes_pago SET fecha=?,beneficiario=?,beneficiario_tipo=?,proveedor_id=?,empleado_id=?,concepto=?,monto=?,forma_pago=?,numero_cheque=?,factura_proveedor=?,banco=?,cuenta_bancaria=?,banco_tipo=?,orden_compra_id=?,solicitud_gastos_id=?,cuenta_id=?,proyecto_id=?,notas=? WHERE id=?")
                     ->execute([$d['fecha'],$d['beneficiario'],$d['beneficiario_tipo'],$d['proveedor_id'],$d['empleado_id'],$d['concepto'],$d['monto'],$d['forma_pago'],$d['numero_cheque'],$d['factura_proveedor'],$d['banco'],$d['cuenta_bancaria'],$d['banco_tipo'],$d['orden_compra_id'],$d['solicitud_gastos_id'],$d['cuenta_id'],$d['proyecto_id'],$d['notas'],$opId]);
-                jsonOk([],'Orden de pago actualizada.');
+                jsonOk(['id'=>$opId],'Orden de pago actualizada.');
             } else {
                 // Heredar proceso_id desde la liquidación vinculada
                 $procesoId = null;
@@ -56,7 +56,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendiente',?,?,?)")
                     ->execute([$num,$procesoId,$d['fecha'],$d['beneficiario'],$d['beneficiario_tipo'],$d['proveedor_id'],$d['empleado_id'],$d['concepto'],$d['monto'],$d['forma_pago'],$d['numero_cheque'],$d['factura_proveedor'],$d['banco'],$d['cuenta_bancaria'],$d['banco_tipo'],$d['orden_compra_id'],$d['solicitud_gastos_id'],$d['cuenta_id'],$d['proyecto_id'],$d['notas'],currentUser()['id'],$origenTabla,$origenId]);
                 $opId = $pdo->lastInsertId();
-                jsonOk(['id'=>$opId],'Orden de pago creada.');
+                jsonOk(['id'=>(int)$opId],'Orden de pago creada.');
             }
         } catch(\Exception $e){ jsonErr($e->getMessage()); }
     }
@@ -470,7 +470,7 @@ function setBenef(sel){
     if(selTipo){ selTipo.value=b.tipo||''; $(selTipo).trigger('change'); }
   }
 }
-bindAjaxForm('form-op',r=>{ Toast.show(r.message,'success'); setTimeout(()=>Nav.ir('compras_pago.php'), 1200); });
+bindAjaxForm('form-op',r=>{ Toast.show(r.message,'success'); setTimeout(()=>Nav.ir('compras_pago.php?action=ver&id='+r.id), 1200); });
 __SG_PREFILL__
 
 JS, [

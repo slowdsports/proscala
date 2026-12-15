@@ -146,7 +146,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$eid]);
                 $guardarDist($eid);
                 registrarAuditoria($pdo, 'UPDATE', 'empleados', $eid, 'Actualización empleado: ' . resumenDatosBitacora($_POST));
-                jsonOk([], 'Empleado actualizado correctamente.' . $sincronizarUsuario($eid));
+                jsonOk(['id' => $eid], 'Empleado actualizado correctamente.' . $sincronizarUsuario($eid));
             } else {
                 // Insert with temp code, then update to match the real auto-increment ID
                 $d[':codigo'] = 'EMP_TMP';
@@ -639,7 +639,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 $extraJs = 'const PROYECTOS = ' . json_encode($proyectosDist, $jsonFlags) . ";\n"
          . 'const EMP_DIST = ' . json_encode($empDist, $jsonFlags) . ";\n";
 $extraJs .= <<<'ENDJS'
-bindAjaxForm('form-empleado', () => { setTimeout(() => Nav.ir('empleados.php'), 1200); });
+bindAjaxForm('form-empleado', r => { setTimeout(() => Nav.ir('empleados.php?action=editar&id=' + r.id), 1200); });   // su ficha (no hay vista aparte)
 
 // Monto quincenal = sueldo mensual / 2 (misma base que al generar la planilla)
 const distEmp = new DistEditor(document.getElementById('dist-body'), {

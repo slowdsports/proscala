@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.63.4 — 2026-12-15
+**Al guardar, el sistema abre lo que se acaba de crear o editar**
+- Al crear o editar una **orden de compra**, **orden de pago**, **solicitud de compra**, **nota de recepción**, **anticipo de viaje** o **solicitud de gastos / liquidación**, el sistema abre ese documento en lugar de volver al listado general, como ya lo hacían las cotizaciones, actas, planillas, permisos y vacaciones.
+- Al guardar un **empleado**, se queda en su ficha.
+- Al editar una orden de compra, el aviso dice "Orden de compra actualizada." (antes decía "creada").
+
 ## 1.63.3 — 2026-12-14
 **Firmas de la solicitud de gastos como las de la orden de compra**
 - Las firmas de la solicitud de gastos impresa (y de la liquidación de un anticipo de compra) muestran el paso y el **cargo de la ficha del empleado** que lo dio, con el nombre de la organización debajo, igual que la orden de compra y la orden de pago. Sin cargo registrado o con el paso pendiente: el cargo del beneficiario (o "Solicitante") en la primera firma, Contabilidad y Administrador / Coordinador en las otras.
