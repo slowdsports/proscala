@@ -12,8 +12,8 @@ $pagina = 'Usuarios del Sistema';
  * deben estar dentro de su rango en el organigrama (config/aprobaciones.php → enRango). El
  * Administrador las tiene todas sin guardarlas; un puesto con "solo sus solicitudes", ninguna.
  */
-function facultadesDelFormulario(PDO $pdo, int $uid, string $rol): array {
-    if ($rol === 'admin' || !empty(roles()[$rol]['solo_propios'])) return [];
+function facultadesDelFormulario(PDO $pdo, int $uid, string $rol, bool $accesoTotal = false): array {
+    if ($rol === 'admin' || $accesoTotal || !empty(roles()[$rol]['solo_propios'])) return [];
     $nombres = $pdo->query("SELECT id, nombre, rol FROM usuarios")->fetchAll(PDO::FETCH_UNIQUE);
     $f = [];
     foreach (FACULTADES as $fac => [$etiqueta]) {
@@ -92,6 +92,9 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $uid  = (int)($_POST['id'] ?? 0);
         $d = ['nombre'=>trim($_POST['nombre']),'email'=>trim($_POST['email']),'rol'=>isset(roles()[$_POST['rol']??''])?$_POST['rol']:'empleado','activo'=>isset($_POST['activo'])?1:0];
         if (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) jsonErr('Correo electrónico inválido.');
+        // Acceso total con otro puesto (p. ej. Director Ejecutivo): los permisos del Administrador
+        // sin dejar su puesto. El puesto Administrador ya lo tiene: no se guarda aparte
+        $accesoTotal = $d['rol'] !== 'admin' && isset($_POST['acceso_total']) ? 1 : 0;
         $empresaId = $_SESSION['empresa_id'];
 
         // Empleado vinculado: con él el sistema lo reconoce como responsable (caja chica), firmante y
@@ -108,27 +111,29 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $actual = null;
         if ($uid) {
-            $s = $pdo->prepare("SELECT email, rol, activo, proveedor_id FROM usuarios WHERE id=?");
+            $s = $pdo->prepare("SELECT email, rol, acceso_total, activo, proveedor_id FROM usuarios WHERE id=?");
             $s->execute([$uid]);
             if (!$actual = $s->fetch()) jsonErr('Usuario no encontrado.');
             // La cuenta del super administrador solo la modifica él mismo
             $s = $pdoMaster->prepare("SELECT superadmin FROM accesos WHERE email=?");
             $s->execute([$actual['email']]);
             if ($s->fetchColumn() && !esSuperadmin()) jsonErr('Esta cuenta solo la puede modificar el super administrador.');
-            // Cada empresa debe conservar al menos un administrador activo
-            if ($actual['rol'] === 'admin' && $actual['activo'] && ($d['rol'] !== 'admin' || !$d['activo'])) {
-                $s = $pdo->prepare("SELECT COUNT(*) FROM usuarios WHERE rol='admin' AND activo=1 AND id<>?");
+            // Cada empresa debe conservar al menos un administrador activo (puesto Administrador o acceso total)
+            $eraAdmin  = ($actual['rol'] === 'admin' || $actual['acceso_total']) && $actual['activo'];
+            $sigueAdmin = ($d['rol'] === 'admin' || $accesoTotal) && $d['activo'];
+            if ($eraAdmin && !$sigueAdmin) {
+                $s = $pdo->prepare("SELECT COUNT(*) FROM usuarios WHERE " . SQL_ADMINISTRADOR . " AND activo=1 AND id<>?");
                 $s->execute([$uid]);
                 if (!$s->fetchColumn()) jsonErr('La empresa debe tener al menos un administrador activo.');
             }
         }
         if (emailEnUso($pdoMaster, $d['email'], $empresaId, $actual['email'] ?? '')) jsonErr('Ese correo ya está registrado en esta empresa.');
         if (!empty($actual['proveedor_id'])) $empleadoId = null;   // consultor: no es empleado
-        $facultades = facultadesDelFormulario($pdo, $uid, $d['rol']);   // se valida antes de guardar nada
+        $facultades = facultadesDelFormulario($pdo, $uid, $d['rol'], (bool)$accesoTotal);   // se valida antes de guardar nada
 
         try {
             if ($uid) {
-                $pdo->prepare("UPDATE usuarios SET nombre=?,email=?,rol=?,activo=?,empleado_id=? WHERE id=?")->execute([...array_values($d), $empleadoId, $uid]);
+                $pdo->prepare("UPDATE usuarios SET nombre=?,email=?,rol=?,activo=?,empleado_id=?,acceso_total=? WHERE id=?")->execute([...array_values($d), $empleadoId, $accesoTotal, $uid]);
                 $pdoMaster->prepare("UPDATE accesos SET email=? WHERE email=? AND empresa_id=?")->execute([$d['email'], $actual['email'], $empresaId]);
                 // Una contraseña puesta por el Administrador: el usuario debe cambiarla al entrar
                 if ($_POST['new_password'] ?? '') {
@@ -141,8 +146,8 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Usuario nuevo: crea su propia contraseña con el enlace que recibe por correo
                 $pdoMaster->prepare("INSERT INTO accesos (email, empresa_id) VALUES (?,?)")->execute([$d['email'], $empresaId]);
                 try {
-                    $pdo->prepare("INSERT INTO usuarios (nombre,email,password,pendiente_activacion,rol,activo,empleado_id) VALUES (?,?,?,1,?,?,?)")
-                        ->execute([$d['nombre'],$d['email'],claveSinActivar(),$d['rol'],$d['activo'],$empleadoId]);
+                    $pdo->prepare("INSERT INTO usuarios (nombre,email,password,pendiente_activacion,rol,acceso_total,activo,empleado_id) VALUES (?,?,?,1,?,?,?,?)")
+                        ->execute([$d['nombre'],$d['email'],claveSinActivar(),$d['rol'],$accesoTotal,$d['activo'],$empleadoId]);
                 } catch (PDOException $e) {
                     $pdoMaster->prepare("DELETE FROM accesos WHERE email=? AND empresa_id=?")->execute([$d['email'], $empresaId]);
                     throw $e;
@@ -240,10 +245,11 @@ include __DIR__ . '/includes/header.php';
           <div style="font-size:.72rem;color:var(--text-3)" title="Sin empleado vinculado no se le reconoce como responsable (caja chica) ni como firmante de lo que pide"><i class="fas fa-link-slash"></i> Sin empleado vinculado</div>
           <?php endif; ?></td>
         <td><?= htmlspecialchars($u['email']) ?></td>
-        <td><span class="badge bg-<?= $u['rol'] === 'admin' ? 'danger' : 'primary' ?>"><?= htmlspecialchars(rolLabel($u['rol'])) ?></span><?php if (in_array(strtolower($u['email']), $superadmins, true)): ?> <span class="badge bg-dark"><i class="fas fa-crown"></i> Super Admin</span><?php endif; ?></td>
+        <td><span class="badge bg-<?= $u['rol'] === 'admin' ? 'danger' : 'primary' ?>"><?= htmlspecialchars(rolLabel($u['rol'])) ?></span><?php if (!empty($u['acceso_total']) && $u['rol'] !== 'admin'): ?> <span class="badge bg-danger" title="Tiene los mismos permisos que el Administrador"><i class="fas fa-key"></i> Acceso total</span><?php endif; ?><?php if (in_array(strtolower($u['email']), $superadmins, true)): ?> <span class="badge bg-dark"><i class="fas fa-crown"></i> Super Admin</span><?php endif; ?></td>
         <td style="font-size:.78rem;"><?php
-          $uf = $u['rol'] === 'admin' ? [] : (!empty(roles()[$u['rol']]['solo_propios']) ? [] : ($facGuardadas[(int)$u['id']] ?? []));
-          if ($u['rol'] === 'admin') echo '<span class="text-muted">Todas</span>';
+          $esAdm = $u['rol'] === 'admin' || !empty($u['acceso_total']);
+          $uf = $esAdm ? [] : (!empty(roles()[$u['rol']]['solo_propios']) ? [] : ($facGuardadas[(int)$u['id']] ?? []));
+          if ($esAdm) echo '<span class="text-muted">Todas</span>';
           elseif (!$uf) echo '<span class="text-muted">—</span>';
           else foreach (FACULTADES as $fac => [$etiqueta]) {
               if (!isset($uf[$fac])) continue;
@@ -263,7 +269,7 @@ include __DIR__ . '/includes/header.php';
           <?php if ($u['bloqueado_en']): ?>
           <button class="btn btn-sm btn-danger py-0 px-2" title="Desbloquear" onclick='desbloquearUsuario(<?= (int)$u['id'] ?>, <?= json_encode($u['nombre'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'><i class="fas fa-lock-open"></i></button>
           <?php endif; ?>
-          <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick='editUser(<?= json_encode(['id'=>$u['id'],'nombre'=>$u['nombre'],'email'=>$u['email'],'rol'=>$u['rol'],'activo'=>$u['activo'],'empleado_id'=>$u['empleado_id'],'proveedor_id'=>$u['proveedor_id'],'fac'=>(object)($facGuardadas[(int)$u['id']] ?? [])], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'><i class="fas fa-edit"></i></button></td>
+          <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick='editUser(<?= json_encode(['id'=>$u['id'],'nombre'=>$u['nombre'],'email'=>$u['email'],'rol'=>$u['rol'],'acceso_total'=>(int)($u['acceso_total'] ?? 0),'activo'=>$u['activo'],'empleado_id'=>$u['empleado_id'],'proveedor_id'=>$u['proveedor_id'],'fac'=>(object)($facGuardadas[(int)$u['id']] ?? [])], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'><i class="fas fa-edit"></i></button></td>
       </tr>
       <?php endforeach; ?>
     </tbody>
@@ -289,6 +295,14 @@ include __DIR__ . '/includes/header.php';
               <?php endforeach; ?>
             </select>
             <div class="form-text">Los módulos de cada puesto se definen en <a href="<?= BASE_URL ?>roles.php">Roles y Permisos</a>.</div>
+          </div>
+          <div class="mb-3" id="u-total-grupo">
+            <div class="form-check">
+              <input type="checkbox" name="acceso_total" class="form-check-input" id="u-total" value="1">
+              <label class="form-check-label" for="u-total"><strong>Acceso total</strong> <span class="text-muted small">— los mismos permisos que el Administrador, sin dejar su puesto</span></label>
+            </div>
+            <div class="form-text">Para quien dirige la empresa desde otro puesto (p. ej. Director Ejecutivo): abre todos los módulos, Usuarios y Roles y Permisos (organigrama),
+              y revisa, autoriza y corrige los procesos de todos. En sus procesos y firmas figura su puesto. Empresas sigue siendo solo del super administrador.</div>
           </div>
           <div class="mb-3" id="u-empleado-grupo">
             <label class="form-label">Empleado vinculado</label>
@@ -349,7 +363,10 @@ const FAC = __FACULTADES__;
 function mostrarFacultades(fac) {
   const rol = document.getElementById('u-rol').value;
   const uid = +document.getElementById('u-id').value;
-  const nota = FAC.nota[rol] || '';
+  // Acceso total: solo para otros puestos (el Administrador ya lo tiene)
+  document.getElementById('u-total-grupo').hidden = rol === 'admin';
+  const total = rol !== 'admin' && document.getElementById('u-total').checked;
+  const nota = total ? 'Con acceso total tiene todas las facultades sobre todos los usuarios.' : (FAC.nota[rol] || '');
   const notaEl = document.getElementById('u-fac-nota');
   notaEl.textContent = nota;
   notaEl.hidden = !nota;
@@ -387,6 +404,7 @@ document.querySelectorAll('#u-fac-grupo .fac-item').forEach(item => {
   item.querySelector('.fac-alcance').addEventListener('change', () => detalleFacultad(item));
 });
 $('#u-rol').on('change', () => mostrarFacultades(null));
+document.getElementById('u-total').addEventListener('change', () => mostrarFacultades(null));
 mostrarFacultades({});
 // Nuevo: sin contraseña (la crea con el enlace del correo). Editar: se puede poner una nueva
 function modoFormUsuario(editando) {
@@ -398,6 +416,7 @@ function editUser(u){
   document.getElementById('u-nombre').value=u.nombre;
   document.getElementById('u-email').value=u.email;
   document.getElementById('u-rol').value=u.rol;
+  document.getElementById('u-total').checked = u.acceso_total == 1;
   $('#u-rol').trigger('change');
   mostrarFacultades(u.fac || {});
   document.getElementById('u-activo').checked=u.activo==1;

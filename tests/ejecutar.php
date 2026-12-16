@@ -48,6 +48,7 @@ function comoUsuario(PDO $pdo, int $usuarioId): void {
     $_SESSION['usuario_id'] = (int)$u['id'];
     $_SESSION['usuario_nombre'] = $u['nombre'];
     $_SESSION['usuario_rol'] = $u['rol'];
+    $_SESSION['acceso_total'] = !empty($u['acceso_total']);
     $_SESSION['usuario_email'] = $u['email'];
     $_SESSION['empleado_id'] = $u['empleado_id'] ? (int)$u['empleado_id'] : null;
     $_SESSION['proveedor_id'] = $u['proveedor_id'] ? (int)$u['proveedor_id'] : null;

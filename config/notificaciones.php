@@ -38,7 +38,7 @@ function nombreProceso(PDO $pdo, string $modulo, int $id): string {
 /**
  * A quién le toca el paso ('revisar' o 'autorizar') del proceso: los usuarios del puesto superior más
  * cercano (en la rama del organigrama de quien lo creó) que tienen esa facultad sobre quien lo creó;
- * si no hay ninguno, los Administradores. Nunca los de $excluir (quien lo creó, quien ya lo revisó).
+ * si no hay ninguno, los Administradores (puesto o acceso total). Nunca los de $excluir (quien lo creó, quien ya lo revisó).
  */
 function aprobadoresProceso(PDO $pdo, string $modulo, int $id, array $excluir, string $paso = 'revisar'): array {
     return conDelegados($pdo, nivelesAprobadores($pdo, $modulo, $id, $excluir, $paso)[0] ?? [], $excluir);
@@ -59,10 +59,11 @@ function nivelesAprobadores(PDO $pdo, string $modulo, int $id, array $excluir, s
     $roles = roles();
     $c = creadorProceso($pdo, PROCESOS[$modulo]['tabla'], $id);
     [$cid, $rol] = [$c['usuario_id'] ?? null, $c['rol'] ?? null];
-    $s = $pdo->prepare("SELECT u.id FROM usuarios u JOIN usuario_facultades f ON f.usuario_id = u.id AND f.facultad = ?
-                        WHERE u.rol = ? AND u.activo = 1 ORDER BY u.id");
+    // Con la facultad guardada, o con acceso total (las tiene todas sin guardarlas: en el nivel de su puesto)
+    $s = $pdo->prepare("SELECT u.id FROM usuarios u WHERE u.rol = ? AND u.activo = 1
+                        AND (u.acceso_total = 1 OR EXISTS (SELECT 1 FROM usuario_facultades f WHERE f.usuario_id = u.id AND f.facultad = ?)) ORDER BY u.id");
     $usuarios = function (string $puesto, bool $soloElegido = false) use ($s, $paso, $excluir, $cid, $rol): array {
-        $s->execute([$paso, $puesto]);
+        $s->execute([$puesto, $paso]);
         return array_values(array_filter(array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN)),
             fn($u) => !in_array($u, $excluir, true) && cubreFacultad($u, $paso, $cid, $rol)
                       && (!$soloElegido || is_array(facultadesUsuario($u)[$paso] ?? null))));
@@ -99,9 +100,11 @@ function nivelesAprobadores(PDO $pdo, string $modulo, int $id, array $excluir, s
             $niveles = array_values(array_filter($niveles));
         }
     }
-    $s = $pdo->prepare("SELECT id FROM usuarios WHERE rol = 'admin' AND activo = 1 ORDER BY id");
+    // Al final, los Administradores (puesto o acceso total) que no estaban ya en un nivel de su puesto
+    $s = $pdo->prepare("SELECT id FROM usuarios WHERE " . SQL_ADMINISTRADOR . " AND activo = 1 ORDER BY id");
     $s->execute();
-    if ($admins = array_values(array_diff(array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN)), $excluir))) $niveles[] = $admins;
+    $yaAvisados = $niveles ? array_merge(...$niveles) : [];
+    if ($admins = array_values(array_diff(array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN)), $excluir, $yaAvisados))) $niveles[] = $admins;
     return $niveles;
 }
 

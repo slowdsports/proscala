@@ -155,7 +155,7 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Load profile ──────────────────────────────────────────────────────
-$stmt = $pdo->prepare("SELECT id, nombre, email, rol, foto, created_at, ultimo_acceso, debe_cambiar_password, notificar_correo FROM usuarios WHERE id=?");
+$stmt = $pdo->prepare("SELECT id, nombre, email, rol, acceso_total, foto, created_at, ultimo_acceso, debe_cambiar_password, notificar_correo FROM usuarios WHERE id=?");
 $stmt->execute([$userId]);
 $me = $stmt->fetch();
 
@@ -177,7 +177,7 @@ if ($puedeDelegar) {
     $s->execute([$userId]);
     $candidatosDelegar = array_filter($s->fetchAll(), fn($u) => empty(roles()[$u['rol']]['solo_propios']));
 }
-$rolColor = $me['rol'] === 'admin' ? 'danger' : 'primary';
+$rolColor = $me['rol'] === 'admin' || !empty($me['acceso_total']) ? 'danger' : 'primary';
 
 include __DIR__ . '/includes/header.php';
 ?>

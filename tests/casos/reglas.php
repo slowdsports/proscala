@@ -93,6 +93,32 @@ prueba('Delegación vencida o cancelada no da permisos', function () use ($pdo, 
     });
 });
 
+prueba('Acceso total con otro puesto: permisos del Administrador sin dejar su puesto; Empresas solo el super administrador', function () use ($pdo, $accion) {
+    conEscenario($pdo, function ($u, $per) use ($pdo, $accion) {
+        // Antes: el par (otra rama) no abre Usuarios ni el organigrama, ni revisa lo del asistente
+        comoUsuario($pdo, $u['par']);
+        afirmar(!tieneAccesoTotal() && !puedeAcceder('usuarios.php') && !puedeAcceder('roles.php'), 'sin la casilla no entra a Usuarios ni a Roles y Permisos');
+        $pdo->exec("UPDATE usuarios SET acceso_total = 1 WHERE id = {$u['par']}");
+        $pdo->exec("DELETE FROM usuario_facultades WHERE usuario_id = {$u['par']}");   // Usuarios las borra: las tiene todas
+        facultadesUsuario(0, true);
+        comoUsuario($pdo, $u['par']);
+        iguales('zz_par', $_SESSION['usuario_rol'], 'conserva su puesto');
+        afirmar(tieneAccesoTotal(), 'tiene acceso total');
+        foreach (['usuarios.php', 'roles.php', 'configuracion.php', 'planillas.php'] as $m) afirmar(puedeAcceder($m), "abre $m");
+        foreach (PAGINAS_SUPERADMIN as $m) afirmar(!puedeAcceder($m), "no abre $m (solo el super administrador)");
+        iguales(TODAS_FACULTADES, facultadesUsuario($u['par']), 'todas las facultades sobre todos');
+        iguales(true, $accion($pdo, $per, 'revisar'), 'revisa lo de otra rama, como el Administrador');
+        // Avisos: un usuario con acceso total en el puesto superior (sin facultades guardadas) va en el nivel de su puesto
+        $pdo->exec("UPDATE usuarios SET acceso_total = 1 WHERE id = {$u['jefe']}");
+        $pdo->exec("DELETE FROM usuario_facultades WHERE usuario_id = {$u['jefe']}");
+        facultadesUsuario(0, true);
+        $niveles = nivelesAprobadores($pdo, 'permisos.php', $per, [$u['asistente']]);
+        iguales([$u['jefe']], $niveles[0] ?? null, 'el jefe con acceso total, en el nivel de su puesto');
+        $ultimo = end($niveles);
+        afirmar(in_array($u['par'], $ultimo, true) && !in_array($u['jefe'], $ultimo, true), 'el par con acceso total, en el nivel de los Administradores; el jefe no se repite: ' . json_encode($niveles));
+    });
+});
+
 prueba('Notificaciones: niveles de aprobadores según el organigrama', function () use ($pdo) {
     conEscenario($pdo, function ($u, $per) use ($pdo) {
         $niveles = nivelesAprobadores($pdo, 'permisos.php', $per, [$u['asistente']]);

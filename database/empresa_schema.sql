@@ -1070,6 +1070,7 @@ CREATE TABLE `usuarios` (
   `intentos_fallidos` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `bloqueado_en` datetime DEFAULT NULL,
   `rol` varchar(30) NOT NULL DEFAULT 'empleado',
+  `acceso_total` tinyint(1) NOT NULL DEFAULT 0,
   `empleado_id` int(11) DEFAULT NULL,
   `proveedor_id` int(11) DEFAULT NULL,
   `activo` tinyint(1) DEFAULT 1,

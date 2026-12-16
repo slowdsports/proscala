@@ -11,6 +11,14 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.64.0 — 2026-12-16
+**Acceso total sin dejar el puesto**
+- En **Usuarios**, la casilla **Acceso total** da a un usuario de cualquier puesto (p. ej. Director Ejecutivo) los mismos permisos que el Administrador: todos los módulos, **Usuarios** y **Roles y Permisos** (organigrama), y revisar, autorizar y corregir los procesos de todos. Conserva su puesto: en el organigrama, en sus procesos y en sus firmas figura como Director Ejecutivo, no como Administrador. Puede haber uno o más por empresa.
+- **Empresas**, el respaldo del sistema y la prueba de correo siguen siendo solo del super administrador.
+- Los avisos de aprobación le llegan en el nivel de su puesto en el organigrama (sin repetirse en el de los Administradores). En Roles y Permisos aparece entre quienes revisan y autorizan cada puesto.
+- La empresa debe conservar al menos un administrador activo, sea por el puesto Administrador o por acceso total. Como al Administrador, la baja de su ficha de empleado no desactiva su usuario: se gestiona en Usuarios.
+- Base de datos: columna `usuarios.acceso_total` (la agrega `actualizar_bd.php`).
+
 ## 1.63.4 — 2026-12-15
 **Al guardar, el sistema abre lo que se acaba de crear o editar**
 - Al crear o editar una **orden de compra**, **orden de pago**, **solicitud de compra**, **nota de recepción**, **anticipo de viaje** o **solicitud de gastos / liquidación**, el sistema abre ese documento en lugar de volver al listado general, como ya lo hacían las cotizaciones, actas, planillas, permisos y vacaciones.

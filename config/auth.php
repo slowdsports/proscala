@@ -217,8 +217,27 @@ function rolLabel(string $rol): string {
     return roles()[$rol]['nombre'] ?? ucfirst(str_replace('_', ' ', $rol));
 }
 
+// ── Administradores de la empresa ──────────────────────────────────
+// Acceso total: el puesto Administrador ('admin') o la casilla "Acceso total" del usuario
+// (usuarios.acceso_total), que se da en Usuarios a quien ocupa otro puesto (p. ej. Director
+// Ejecutivo): tiene los mismos permisos que el Administrador y en sus procesos figura su puesto.
+// Nunca abre Empresas, el respaldo ni la prueba de correo: son solo del super administrador.
+const SQL_ADMINISTRADOR = "(rol = 'admin' OR acceso_total = 1)";
+
 function tieneAccesoTotal(): bool {
-    return ($_SESSION['usuario_rol'] ?? '') === 'admin' || esSuperadmin();
+    return ($_SESSION['usuario_rol'] ?? '') === 'admin' || !empty($_SESSION['acceso_total']) || esSuperadmin();
+}
+
+/** ¿El usuario $uid (activo) tiene acceso total? Por su puesto Administrador o por la casilla. */
+function esAdministradorUsuario(int $uid, bool $refrescar = false): bool {
+    static $cache = [];
+    if ($refrescar) $cache = [];
+    if (!$uid || empty($GLOBALS['pdo'])) return false;
+    if (array_key_exists($uid, $cache)) return $cache[$uid];
+    $s = $GLOBALS['pdo']->prepare("SELECT * FROM usuarios WHERE id = ? AND activo = 1");
+    $s->execute([$uid]);
+    $u = $s->fetch();
+    return $cache[$uid] = $u && ($u['rol'] === 'admin' || !empty($u['acceso_total']));
 }
 
 // Carga en la sesión los módulos permitidos al rol y sus opciones (se refresca en cada petición)
@@ -525,7 +544,8 @@ function requireLogin() {
     }
     // Refresca rol y estado desde la BD: un cambio de rol, una baja o la
     // desactivación de la empresa aplican de inmediato.
-    $s = $GLOBALS['pdo']->prepare("SELECT rol, activo, email, debe_cambiar_password, empleado_id, proveedor_id FROM usuarios WHERE id=?");
+    // (*: acceso_total puede faltar hasta correr actualizar_bd.php)
+    $s = $GLOBALS['pdo']->prepare("SELECT * FROM usuarios WHERE id=?");
     $s->execute([$_SESSION['usuario_id']]);
     $u = $s->fetch();
     if (!$u || !$u['activo']) cerrarSesionYSalir();
@@ -538,6 +558,7 @@ function requireLogin() {
     if (!$a || !$a['activo']) cerrarSesionYSalir();
 
     $_SESSION['usuario_rol']    = $u['rol'];
+    $_SESSION['acceso_total']   = !empty($u['acceso_total']);
     $_SESSION['es_superadmin']  = (bool)$a['superadmin'];
     $_SESSION['empresa_nombre'] = $a['nombre'];
     $_SESSION['empleado_id']    = $u['empleado_id'] ? (int)$u['empleado_id'] : null;
@@ -705,7 +726,7 @@ function sincronizarUsuarioEmpleado(PDO $pdo, PDO $pdoMaster, int $empresaId, in
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) return "Correo inválido ($email)";
 
     // Ya tiene usuario: se mantienen correo, nombre y estado al día
-    $s = $pdo->prepare("SELECT id, email, rol, activo FROM usuarios WHERE empleado_id=?");
+    $s = $pdo->prepare("SELECT * FROM usuarios WHERE empleado_id=?");
     $s->execute([$empleadoId]);
     if ($u = $s->fetch()) {
         if ($email !== '' && strcasecmp($email, $u['email']) !== 0) {
@@ -713,8 +734,8 @@ function sincronizarUsuarioEmpleado(PDO $pdo, PDO $pdoMaster, int $empresaId, in
             $pdo->prepare("UPDATE usuarios SET email=? WHERE id=?")->execute([$email, $u['id']]);
             $pdoMaster->prepare("UPDATE accesos SET email=? WHERE email=? AND empresa_id=?")->execute([$email, $u['email'], $empresaId]);
         }
-        // La baja del empleado desactiva su usuario; a un Administrador nunca (se gestiona en Usuarios)
-        $activo = $u['rol'] === 'admin' ? (int)$u['activo'] : (int)$e['activo'];
+        // La baja del empleado desactiva su usuario; a un Administrador (puesto o acceso total) nunca: se gestiona en Usuarios
+        $activo = $u['rol'] === 'admin' || !empty($u['acceso_total']) ? (int)$u['activo'] : (int)$e['activo'];
         $pdo->prepare("UPDATE usuarios SET nombre=?, activo=? WHERE id=?")->execute([$nombre, $activo, $u['id']]);
         return 'actualizado';
     }

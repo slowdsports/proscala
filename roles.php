@@ -167,6 +167,12 @@ foreach ($pdo->query("SELECT nombre, rol FROM usuarios WHERE activo = 1 AND rol 
             . ' <span class="text-muted" title="Su puesto revisa los procesos de todos">(' . htmlspecialchars($roles[$u['rol']]['nombre']) . ')</span>';
     }
 }
+// Usuarios de otros puestos con acceso total: revisan y autorizan lo de todos, como el Administrador
+$accesoTotal = [];
+foreach ($pdo->query("SELECT nombre, rol FROM usuarios WHERE activo = 1 AND acceso_total = 1 AND rol <> 'admin' ORDER BY nombre") as $u) {
+    $accesoTotal[] = htmlspecialchars($u['nombre']) . ' <span class="text-muted" title="Acceso total (Usuarios)">(' . htmlspecialchars(rolLabel($u['rol'])) . ')</span>';
+    $conFacultades[$u['rol']] = true;
+}
 
 // Organigrama: hijos de cada puesto (un superior inexistente cuenta como raíz)
 $hijos = [];
@@ -234,9 +240,10 @@ include __DIR__ . '/includes/header.php';
               <td><?= $r['depende_de'] && isset($roles[$r['depende_de']]) ? htmlspecialchars($roles[$r['depende_de']]['nombre']) : '<span class="text-muted">— (nivel superior)</span>' ?></td>
               <?php foreach (['revisar', 'autorizar'] as $fac): ?>
               <td style="font-size:.78rem;"><?php
-                // Usuarios con la facultad sobre este puesto (calculado arriba), más el Administrador
-                $nombres = $quienes[$k][$fac] ?? [];
-                echo $k === 'admin' ? '<span class="text-muted">Otro Administrador</span>'
+                // Usuarios con la facultad sobre este puesto (calculado arriba), más el Administrador y
+                // quienes tienen acceso total con otro puesto
+                $nombres = array_values(array_unique(array_merge($quienes[$k][$fac] ?? [], $accesoTotal)));
+                echo $k === 'admin' ? '<span class="text-muted">Otro Administrador</span>' . ($accesoTotal ? ', ' . implode(', ', $accesoTotal) : '')
                     : implode(', ', $nombres) . ($nombres ? ' y ' : '') . '<span class="text-muted">Administrador</span>';
               ?></td>
               <?php endforeach; ?>

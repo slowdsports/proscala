@@ -12,8 +12,8 @@
 // directamente de él también revisan y autorizan sus procesos (no los corrigen). Un puesto marcado
 // "revisa los procesos de todos" (p. ej. Administración, Finanzas o Contabilidad) da a todos sus miembros
 // la facultad de revisar (y rechazar mientras espera revisión) los procesos de cualquier puesto, sin
-// importar el organigrama; no autoriza ni corrige por eso. El Administrador y el super
-// administrador tienen todas sobre todos. La revisión es obligatoria antes de autorizar, quien
+// importar el organigrama; no autoriza ni corrige por eso. El Administrador (el puesto, o un usuario
+// de otro puesto con "Acceso total": config/auth.php) y el super administrador tienen todas sobre todos. La revisión es obligatoria antes de autorizar, quien
 // revisa no autoriza el mismo proceso y nadie revisa, autoriza ni rechaza lo que él mismo creó.
 // Los avisos (config/notificaciones.php) siguen las mismas facultades: a quien solo autoriza no le
 // llegan los de "revisar".
@@ -55,12 +55,13 @@ const FACULTADES = [
  */
 function facultadesUsuario(int $uid, bool $refrescar = false): array {
     static $cache = [];
-    if ($refrescar) { $cache = []; rolDeUsuario(0, true); }
+    if ($refrescar) { $cache = []; rolDeUsuario(0, true); esAdministradorUsuario(0, true); }
     if (!$uid || empty($GLOBALS['pdo'])) return [];
     if (isset($cache[$uid])) return $cache[$uid];
     $pdo = $GLOBALS['pdo'];
     $rol = rolDeUsuario($uid);
-    if ($rol === 'admin') return $cache[$uid] = array_fill_keys(array_keys(FACULTADES), true);
+    // Administrador: el puesto o la casilla "Acceso total" (con otro puesto)
+    if (esAdministradorUsuario($uid)) return $cache[$uid] = array_fill_keys(array_keys(FACULTADES), true);
     if ($rol === null || !empty(roles()[$rol]['solo_propios'])) return $cache[$uid] = [];
     $f = [];
     try {
@@ -111,7 +112,7 @@ function cubreFacultad(int $uid, string $facultad, ?int $creadorId, ?string $rol
     $f = facultadesUsuario($uid)[$facultad] ?? null;
     if ($f === null) return false;
     $rol = rolDeUsuario($uid);
-    if ($rol === 'admin') return true;
+    if (esAdministradorUsuario($uid)) return true;
     if (!$creadorId || !$rolCreador || !isset(roles()[$rolCreador])) return $f === true;
     return enRango($rol, $rolCreador, $facultad) && ($f === true || in_array($creadorId, $f, true));
 }
@@ -169,14 +170,15 @@ function delegantesActivos(): array {
     $cache[$uid] = [];
     if (!$uid || empty($GLOBALS['pdo'])) return [];
     try {
-        $s = $GLOBALS['pdo']->prepare("SELECT d.usuario_id, u.rol, u.nombre FROM delegaciones d JOIN usuarios u ON u.id = d.usuario_id AND u.activo = 1
+        $s = $GLOBALS['pdo']->prepare("SELECT d.usuario_id, u.rol, u.nombre, u.acceso_total FROM delegaciones d JOIN usuarios u ON u.id = d.usuario_id AND u.activo = 1
                                       WHERE d.delegado_id = ? AND d.cancelada = 0 AND CURDATE() BETWEEN d.desde AND d.hasta");
         $s->execute([$uid]);
         $m = $GLOBALS['pdo']->prepare("SELECT modulo FROM rol_modulos WHERE rol = ?");
         foreach ($s->fetchAll() as $d) {
             if (!facultadesUsuario((int)$d['usuario_id'])) continue;
             $m->execute([$d['rol']]);
-            $cache[$uid][(int)$d['usuario_id']] = ['rol' => $d['rol'], 'nombre' => $d['nombre'], 'modulos' => $m->fetchAll(PDO::FETCH_COLUMN)];
+            $cache[$uid][(int)$d['usuario_id']] = ['rol' => $d['rol'], 'nombre' => $d['nombre'], 'modulos' => $m->fetchAll(PDO::FETCH_COLUMN),
+                                                   'acceso_total' => $d['rol'] === 'admin' || !empty($d['acceso_total'])];
         }
     } catch (PDOException $e) { /* base sin la tabla todavía (actualizar_bd.php) */ }
     return $cache[$uid];
@@ -185,7 +187,7 @@ function delegantesActivos(): array {
 /** ¿Puede abrir el módulo de procesos por una delegación? (puedeAcceder) */
 function accesoPorDelegacion(string $modulo): bool {
     if (!isset(PROCESOS[$modulo])) return false;
-    foreach (delegantesActivos() as $d) if ($d['rol'] === 'admin' || in_array($modulo, $d['modulos'], true)) return true;
+    foreach (delegantesActivos() as $d) if ($d['acceso_total'] || in_array($modulo, $d['modulos'], true)) return true;
     return false;
 }
 

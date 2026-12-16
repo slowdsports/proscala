@@ -89,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['usuario_id']     = $u['id'];
             $_SESSION['usuario_nombre'] = $u['nombre'];
             $_SESSION['usuario_rol']    = $u['rol'];
+            $_SESSION['acceso_total']   = !empty($u['acceso_total']);   // destinoTrasLogin (tieneAccesoTotal)
             $_SESSION['usuario_email']  = $u['email'];
             $_SESSION['usuario_foto']   = $u['foto'] ?? '';
             $_SESSION['empresa_id']     = (int)$acc['empresa_id'];
