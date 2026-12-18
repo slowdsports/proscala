@@ -1,8 +1,8 @@
 <?php
 // ── Resumen y análisis de ofertas (formato del donante) ──────────
 // Plantilla de impresión (print.php), hoja horizontal: para qué se cotiza, la solicitud de compra y
-// la fecha; 1 el cuadro artículo × proveedor (precio unitario y total; el menor de cada artículo
-// resaltado), 2 costos obligatorios (sub-total, exento, 15 % de I.S.V., otros impuestos, descuentos)
+// la fecha; 1 el cuadro artículo × proveedor (precio unitario y total; los del proveedor seleccionado
+// resaltados), 2 costos obligatorios (sub-total, exento, 15 % de I.S.V., otros impuestos, descuentos)
 // y opcionales (empaque y manipulación, seguro, despacho) con el total de costos de cada proveedor,
 // 3 plazo de entrega e información de garantía, 4 observaciones (por qué se eligió el proveedor) y
 // las firmas de la comisión de compras (Elaborado / Revisado / Autorizado del flujo de aprobación).
@@ -142,7 +142,7 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($items as $i => $it): $iid = (int)$it['id']; $min = $an['minimos'][$iid] ?? null; ?>
+        <?php foreach ($items as $i => $it): $iid = (int)$it['id']; ?>
         <tr>
           <td class="c"><?= $i + 1 ?></td>
           <td><?= htmlspecialchars($it['descripcion']) ?></td>
@@ -150,7 +150,7 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
           <td class="c"><?= $cant($it['cantidad']) ?></td>
           <?php foreach ($cols as $o):
             $p = $o && $an['con_detalle'] ? ($o['precios'][$iid] ?? null) : null;
-            $esMin = $p !== null && $min && in_array((int)$o['id'], $min['ofertas'], true); ?>
+            $esMin = $p !== null && $sel && (int)$o['id'] === (int)$sel['id']; // en verde, solo el proveedor seleccionado ?>
             <?php if ($p === null): ?><td class="na"><?= $o && $an['con_detalle'] ? '—' : '' ?></td><td class="na"><?= $o && $an['con_detalle'] ? '—' : '' ?></td>
             <?php else: ?><td class="p<?= $esMin ? ' min' : '' ?>"><?= lps($p) ?></td><td class="p<?= $esMin ? ' min' : '' ?>"><?= lps($p * (float)$it['cantidad']) ?></td><?php endif; ?>
           <?php endforeach; ?>
@@ -187,7 +187,7 @@ $e  = fn(string $k) => nl2br(htmlspecialchars($v[$k]));
   </div>
 
   <div class="co-comision"><span>Representantes de la comisión de compras</span>
-    <?php if ($an['con_detalle']): ?><span class="nota">En verde, el menor precio de cada artículo. «—»: no lo cotizó.<?= $sel ? ' ✔ Proveedor seleccionado.' : '' ?></span><?php endif; ?></div>
+    <?php if ($an['con_detalle']): ?><span class="nota"><?= $sel ? 'En verde y con ✔, el proveedor seleccionado. ' : '' ?>«—»: no lo cotizó.</span><?php endif; ?></div>
   <?= sigBlock($fComision) ?>
 
 <?php require __DIR__ . '/_pagina_fin.php'; ?>

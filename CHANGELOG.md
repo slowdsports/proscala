@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.65.1 — 2026-12-18
+**Resumen de cotizaciones impreso: en verde solo el proveedor seleccionado**
+- En el PDF del resumen y análisis de ofertas, los precios en verde son solo los del proveedor seleccionado (antes se resaltaba el menor precio de cada artículo, de cualquier proveedor). Sin proveedor seleccionado no se resalta ninguno.
+
 ## 1.65.0 — 2026-12-18
 **Selección manual del proveedor en el resumen de cotizaciones**
 - Al ver una cotización, la tarjeta **Selección del proveedor** permite elegir a mano cualquiera de los proveedores que cotizaron (con su total), además de la recomendación del sistema, que se marca con ★ y se aplica con **Usar la recomendación**. También se puede dejar en pendiente.
