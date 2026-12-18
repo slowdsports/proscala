@@ -103,6 +103,32 @@ if (isAjax() && $_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonOk(['id'=>$coId],'Cotización guardada.');
         } catch(\Exception $e){ $pdo->rollBack(); jsonErr($e->getMessage()); }
     }
+    // Elegir el proveedor desde el resumen, sin abrir el formulario. Es una edición (config/edicion.php):
+    // mismos permisos y, si cambia algo, la cotización vuelve a pendiente y pierde sus aprobaciones.
+    if ($_act === 'seleccionar') {
+        $coId = (int)($_POST['id'] ?? 0);
+        $sel  = (int)($_POST['proveedor_seleccionado_id'] ?? 0) ?: null;
+        $just = trim((string)($_POST['justificacion'] ?? ''));
+        $s = $pdo->prepare("SELECT proveedor_seleccionado_id, justificacion FROM cotizaciones WHERE id = ?");
+        $s->execute([$coId]);
+        $actual = $s->fetch();
+        if (!$actual) jsonErr('No se encontró la cotización.');
+        if ($sel) {
+            $s = $pdo->prepare("SELECT 1 FROM cotizaciones_proveedores WHERE cotizacion_id = ? AND proveedor_id = ?");
+            $s->execute([$coId, $sel]);
+            if (!$s->fetchColumn()) jsonErr('El proveedor seleccionado debe ser uno de los que cotizaron.');
+            $c = cargarCotizacion($pdo, $coId);
+            $an = analizarCotizacion($c['items'], $c['ofertas']);
+            $reco = $an['unico'] ? (int)(array_column($c['ofertas'], 'proveedor_id', 'id')[$an['unico']['oferta_id']] ?? 0) : 0;
+            if ($reco && $sel !== $reco && $just === '') jsonErr('Escriba la justificación: el proveedor elegido no es el que recomienda el sistema.');
+        }
+        // Sin cambios no se guarda: guardar la reiniciaría y le quitaría las aprobaciones
+        if ((int)$actual['proveedor_seleccionado_id'] === (int)$sel && trim((string)$actual['justificacion']) === $just) {
+            jsonErr('No hubo cambios en la selección.');
+        }
+        $pdo->prepare("UPDATE cotizaciones SET proveedor_seleccionado_id = ?, justificacion = ? WHERE id = ?")->execute([$sel, $just, $coId]);
+        jsonOk(['id' => $coId], $sel ? 'Proveedor seleccionado.' : 'Se quitó el proveedor seleccionado.');
+    }
     // Autorizar o rechazar desde el panel del flujo (validarFlujoAprobacion ya verificó quién puede)
     if ($_act === 'cambiar_estado') {
         $coId = (int)$_POST['id'];
@@ -313,6 +339,46 @@ $flujoModulo = 'compras_cotizaciones.php'; $flujoId = $co['id']; include __DIR__
     <?php if ($co['proveedor_seleccionado_id'] && (int)$ofertasPorId[$u['oferta_id']]['proveedor_id'] !== (int)$co['proveedor_seleccionado_id']): ?>
     <div class="alert alert-warning py-2 mt-3 mb-0 small"><i class="fas fa-circle-info"></i> El proveedor seleccionado no es el recomendado; la justificación de la selección debe explicar por qué.</div>
     <?php endif; ?>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php // Selección manual: cualquiera de los que cotizaron, con o sin la recomendación del sistema
+$recoProv = $an['unico'] ? (int)($ofertasPorId[$an['unico']['oferta_id']]['proveedor_id'] ?? 0) : 0;
+if ($cot['ofertas'] && puedeEditar($pdo, 'compras_cotizaciones.php', (int)$co['id']) === true):
+  $conPasos = pasosFlujoDados($pdo, 'cotizaciones', (int)$co['id']) || $co['estado'] !== 'pendiente'; ?>
+<div class="card mb-3 no-print">
+  <div class="card-header"><i class="fas fa-hand-pointer"></i> Selección del proveedor</div>
+  <div class="card-body">
+    <form id="form-sel" data-reco="<?= $recoProv ?>" data-pasos="<?= $conPasos ? 1 : 0 ?>">
+      <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+      <input type="hidden" name="_action" value="seleccionar">
+      <input type="hidden" name="id" value="<?= (int)$co['id'] ?>">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label">Proveedor seleccionado</label>
+          <select name="proveedor_seleccionado_id" class="form-select" id="sel-manual">
+            <option value="">-- Pendiente --</option>
+            <?php foreach ($cot['ofertas'] as $o): $pid = (int)$o['proveedor_id']; ?>
+            <option value="<?= $pid ?>" <?= $pid === (int)$co['proveedor_seleccionado_id'] ? 'selected' : '' ?>><?= htmlspecialchars($o['prov_nombre']) ?> — <?= lps($an['ofertas'][(int)$o['id']]['total'] ?? $o['total']) ?><?= $pid === $recoProv ? ' ★ recomendado' : '' ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <?php if ($recoProv): ?>
+        <div class="col-md-auto">
+          <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('sel-manual').value='<?= $recoProv ?>';document.getElementById('sel-manual').dispatchEvent(new Event('change'))"><i class="fas fa-lightbulb"></i> Usar la recomendación</button>
+        </div>
+        <?php endif; ?>
+        <div class="col-12">
+          <label class="form-label">Justificación de selección <span id="just-req" class="text-danger" hidden>* (no es el recomendado)</span></label>
+          <textarea name="justificacion" class="form-control" rows="2" placeholder="Indique por qué se eligió el proveedor..."><?= htmlspecialchars($co['justificacion'] ?? '') ?></textarea>
+        </div>
+        <div class="col-12 d-flex gap-2 align-items-center">
+          <button type="submit" class="btn-proscala"><i class="fas fa-save"></i> Guardar selección</button>
+          <?php if ($conPasos): ?><span class="small text-muted"><i class="fas fa-circle-info"></i> Cambiar la selección devuelve la cotización a pendiente y anula su revisión y autorización.</span><?php endif; ?>
+        </div>
+      </div>
+    </form>
   </div>
 </div>
 <?php endif; ?>
@@ -541,6 +607,26 @@ document.getElementById('form-co')?.addEventListener('submit',function(e){
     else Toast.show(r.message,'error');
   }).catch(e=>Toast.show(e.message||'No se pudo guardar.','error',8000));
 });
+
+// ── Selección manual del proveedor desde el resumen ──
+(() => {
+  const f = document.getElementById('form-sel');
+  if (!f) return;
+  const sel = f.querySelector('#sel-manual'), just = f.querySelector('[name="justificacion"]'), req = f.querySelector('#just-req');
+  const reco = f.dataset.reco, inicial = { p: sel.value, j: just.value.trim() };
+  const marcar = () => { req.hidden = !(reco !== '0' && sel.value && sel.value !== reco); };
+  sel.addEventListener('change', marcar); marcar();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (sel.value === inicial.p && just.value.trim() === inicial.j) { Toast.show('No hubo cambios en la selección.', 'info'); return; }
+    if (!req.hidden && !just.value.trim()) { Toast.show('Escriba la justificación: el proveedor elegido no es el recomendado.', 'warning'); just.focus(); return; }
+    if (f.dataset.pasos === '1' && !await confirmar('La cotización volverá a pendiente y se anularán su revisión y autorización.', { titulo: '¿Cambiar la selección?', aceptar: 'Cambiar' })) return;
+    post('compras_cotizaciones.php', new FormData(f)).then(r => {
+      if (r.success) { Toast.show(r.message, 'success'); setTimeout(() => Nav.ir('compras_cotizaciones.php?action=ver&id=' + r.id), 900); }
+      else Toast.show(r.message, 'error');
+    }).catch(e => Toast.show(e.message || 'No se pudo guardar.', 'error', 8000));
+  });
+})();
 
 JS, [
     '__MATRIZ__' => json_encode($matriz, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),

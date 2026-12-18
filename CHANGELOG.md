@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.65.0 — 2026-12-18
+**Selección manual del proveedor en el resumen de cotizaciones**
+- Al ver una cotización, la tarjeta **Selección del proveedor** permite elegir a mano cualquiera de los proveedores que cotizaron (con su total), además de la recomendación del sistema, que se marca con ★ y se aplica con **Usar la recomendación**. También se puede dejar en pendiente.
+- Si el proveedor elegido no es el recomendado, la **justificación** es obligatoria.
+- Elegir el proveedor es una edición: la ve quien puede editar la cotización, desaparece cuando ya tiene orden de compra y, si estaba revisada, autorizada o rechazada, vuelve a pendiente y se anulan sus aprobaciones (se pide confirmación). Guardar sin cambios no hace nada.
+
 ## 1.64.0 — 2026-12-16
 **Acceso total sin dejar el puesto**
 - En **Usuarios**, la casilla **Acceso total** da a un usuario de cualquier puesto (p. ej. Director Ejecutivo) los mismos permisos que el Administrador: todos los módulos, **Usuarios** y **Roles y Permisos** (organigrama), y revisar, autorizar y corregir los procesos de todos. Conserva su puesto: en el organigrama, en sus procesos y en sus firmas figura como Director Ejecutivo, no como Administrador. Puede haber uno o más por empresa.

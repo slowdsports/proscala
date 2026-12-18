@@ -23,7 +23,7 @@ const EDICION_PROCESOS = [
     'compras_solicitud.php'    => ['tabla' => 'solicitud_compra',    'cerrados' => ['cotizando', 'adjudicada', 'anulada'], 'reinicio' => ['pendiente', null],
                                    'acciones' => ['guardar' => 'id']],
     'compras_cotizaciones.php' => ['tabla' => 'cotizaciones',        'cerrados' => [], 'reinicio' => ['pendiente', ['aprobada', 'rechazada']],
-                                   'acciones' => ['guardar' => 'id'],
+                                   'acciones' => ['guardar' => 'id', 'seleccionar' => 'id'],
                                    'bloqueo'  => ['SELECT 1 FROM ordenes_compra WHERE cotizacion_id = ?', 'Ya tiene una orden de compra.']],
     'compras_orden.php'        => ['tabla' => 'ordenes_compra',      'cerrados' => ['completa', 'anulada'], 'reinicio' => null,
                                    'acciones' => ['guardar' => 'id']],
