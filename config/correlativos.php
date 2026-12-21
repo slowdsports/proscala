@@ -196,7 +196,15 @@ function generarOrdenPago(PDO $pdo, string $tabla, int $id, bool $reembolso = fa
                    $d['cuenta_bancaria'] ?? null, $d['banco_tipo'] ?? null, $d['orden_compra_id'] ?? null,
                    $d['solicitud_gastos_id'] ?? null, $d['proyecto_id'] ?? null, $_SESSION['usuario_id'] ?? null, $tabla, $id, (int)$reembolso]);
     $opId = (int)$pdo->lastInsertId();
-    registrarParticipacion($pdo, 'compras_pago.php', $opId);   // "Elaborado por": quien autorizó el proceso
+    // "Elaborado por": la de una orden de compra, quien creó la OC; las demás, quien autorizó el proceso
+    // (o, si la OC no tiene creador registrado, también quien la autorizó)
+    $creadorOC = $tabla === 'ordenes_compra' ? (creadorProceso($pdo, 'ordenes_compra', $id)['usuario_id'] ?? null) : null;
+    if ($creadorOC) {
+        $pdo->prepare("INSERT IGNORE INTO registro_usuarios (tabla, registro_id, usuario_id, participacion) VALUES ('ordenes_pago', ?, ?, 'creador')")
+            ->execute([$opId, $creadorOC]);
+    } else {
+        registrarParticipacion($pdo, 'compras_pago.php', $opId);
+    }
     registrarEvento($pdo, 'INSERT', ['modulo' => 'compras_pago.php', 'tabla' => 'ordenes_pago', 'registro_id' => $opId,
         'detalle' => "Orden de pago $num generada automáticamente para {$d['numero_origen']}"]);
     try { avisarPendiente($pdo, 'compras_pago.php', $opId, 'revisar'); }

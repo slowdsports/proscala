@@ -11,6 +11,12 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.66.0 — 2026-12-21
+**Orden de pago de una orden de compra: la elabora quien creó la orden de compra**
+- La orden de pago que se genera al autorizar una orden de compra queda a nombre de quien **creó la orden de compra** ("Elaborado por" en el documento, en el flujo y en Mis solicitudes), y ya no de quien la autorizó. Por eso quien creó la OC no puede revisar ni autorizar esa orden de pago, y puede corregirla mientras nadie la haya revisado.
+- Solo para las órdenes de pago nuevas: las ya generadas conservan a quien autorizó la OC. Si la OC no tiene creador registrado (procesos antiguos), se sigue usando a quien la autorizó.
+- Las órdenes de pago de los demás procesos (planillas, anticipos, liquidaciones, préstamos, caja chica) no cambian.
+
 ## 1.65.1 — 2026-12-18
 **Resumen de cotizaciones impreso: en verde solo el proveedor seleccionado**
 - En el PDF del resumen y análisis de ofertas, los precios en verde son solo los del proveedor seleccionado (antes se resaltaba el menor precio de cada artículo, de cualquier proveedor). Sin proveedor seleccionado no se resalta ninguno.
