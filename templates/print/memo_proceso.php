@@ -299,13 +299,14 @@ if ($paraTexto === '') $paraTexto = $paraNombre ? $paraNombre . (($c = $cargoDe(
 
 // ── Textos por omisión, o los editados en pantalla (POST desde "Descargar PDF") ──
 $mesesMemo = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-$hoy = new DateTime();
+// FECHA: la de la solicitud; los documentos que no la guardan (viáticos, planillas, liquidación), la de su registro
+$fechaMemo = new DateTime($r['fecha'] ?? $r['fecha_solicitud'] ?? $r['created_at'] ?? 'now');
 // Estructura del formato del donante en todos los procesos: PARA / DE / FECHA / ASUNTO, saludo,
 // contenido (cuadro de datos y montos en viáticos; párrafos en los demás) y "Atentamente".
 $memoDef = [
     'para'   => $paraTexto,
     'de'     => $deNombre . ($deCargo ? "\n$deCargo" : ''),
-    'fecha'  => $hoy->format('j') . ' de ' . $mesesMemo[(int)$hoy->format('n') - 1] . ' de ' . $hoy->format('Y'),
+    'fecha'  => $fechaMemo->format('j') . ' de ' . $mesesMemo[(int)$fechaMemo->format('n') - 1] . ' de ' . $fechaMemo->format('Y'),
     'asunto' => $asuntoMemo ?? ($viaticos ? "Solicitud de viáticos — gira a {$r['destino']}" : "$docTipo N° {$r['numero']}"),
     'saludo' => $saludoMemo,
     'cuerpo' => implode("\n\n", array_filter($parrafos, fn($p) => trim($p) !== '')),

@@ -11,6 +11,10 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.66.1 — 2026-12-30
+**Memorándum de los procesos: por defecto, la fecha de la solicitud**
+- La FECHA del memorándum es la del documento al que corresponde (antes, la del día en que se imprimía). En anticipos, planillas y liquidación de personal, que no guardan fecha de solicitud, es la del día en que se registraron. Se puede seguir cambiando en pantalla, y las fechas ya cambiadas a mano se conservan.
+
 ## 1.66.0 — 2026-12-21
 **Orden de pago de una orden de compra: la elabora quien creó la orden de compra**
 - La orden de pago que se genera al autorizar una orden de compra queda a nombre de quien **creó la orden de compra** ("Elaborado por" en el documento, en el flujo y en Mis solicitudes), y ya no de quien la autorizó. Por eso quien creó la OC no puede revisar ni autorizar esa orden de pago, y puede corregirla mientras nadie la haya revisado.
