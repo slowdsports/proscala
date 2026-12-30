@@ -15,7 +15,7 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 
-require __DIR__ . '/../src/XlsxReader.php';
+require __DIR__ . '/src/XlsxReader.php';
 
 function responder(array $payload, int $status = 200): void
 {

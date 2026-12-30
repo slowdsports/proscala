@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-require __DIR__ . '/../src/StssClient.php';
+require __DIR__ . '/src/StssClient.php';
 
 function responder(array $payload, int $status = 200): void
 {

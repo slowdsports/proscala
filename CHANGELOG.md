@@ -11,6 +11,11 @@ Cada versión queda registrada en Git con una etiqueta `vX.Y.Z`.
 
 ---
 
+## 1.67.0 — 2026-12-30
+**Cálculo masivo de prestaciones (STSS): exportación a Excel**
+- Botón **Exportar Excel** en `calculo/`: descarga los resultados en .xlsx con los montos como números, el DNI como texto (conserva los ceros a la izquierda) y el total general. La exportación a CSV se mantiene.
+- Corregido: el cálculo y la carga de la plantilla de Excel buscaban sus archivos fuera de la carpeta; ahora están en `calculo/src/`.
+
 ## 1.66.1 — 2026-12-30
 **Memorándum de los procesos: por defecto, la fecha de la solicitud**
 - La FECHA del memorándum es la del documento al que corresponde (antes, la del día en que se imprimía). En anticipos, planillas y liquidación de personal, que no guardan fecha de solicitud, es la del día en que se registraron. Se puede seguir cambiando en pantalla, y las fechas ya cambiadas a mano se conservan.

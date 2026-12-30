@@ -69,6 +69,7 @@
 <div class="toolbar">
   <button id="btnAgregar">+ Agregar fila</button>
   <button id="btnCalcular">▶ Calcular Todos</button>
+  <button id="btnExportarExcel" class="descarga">⬇ Exportar Excel</button>
   <button id="btnExportar" class="secondary">⬇ Exportar CSV</button>
   <label class="chk"><input type="checkbox" id="chkConstancia"> Generar enlace a constancia oficial (PDF) —
     esto GUARDA un registro real en la STSS por cada trabajador</label>
@@ -200,6 +201,7 @@ async function calcularFila(tr, conConstancia) {
 
   estado.textContent = 'Calculando…';
   tr.classList.remove('ok','error');
+  delete tr.dataset.resultado;
 
   try {
     const resp = await fetch('api.php', {
@@ -225,6 +227,7 @@ async function calcularFila(tr, conConstancia) {
       celdaConstancia.textContent = conConstancia ? 'No disp.' : '—';
     }
     tr.dataset.total = r.total_a_pagar || 0;
+    tr.dataset.resultado = JSON.stringify(r);   // montos sin formato, para el Excel
     tr.classList.add('ok');
     estado.innerHTML = '✓ Calculado';
   } catch (e) {
@@ -248,6 +251,41 @@ document.getElementById('btnCalcular').onclick = async () => {
   let totalGeneral = 0;
   filas.forEach(tr => totalGeneral += parseFloat(tr.dataset.total || 0));
   document.getElementById('totalGeneral').textContent = fmt(totalGeneral);
+};
+
+// ---- Exportar a Excel (.xlsx, lo genera exportar.php) ----
+document.getElementById('btnExportarExcel').onclick = () => {
+  const filas = Array.from(cuerpo.querySelectorAll('tr'))
+    .filter(tr => tr.querySelector('.nombre').value.trim() || tr.dataset.resultado)
+    .map(tr => {
+      const r = tr.dataset.resultado ? JSON.parse(tr.dataset.resultado) : {};
+      return {
+        nombre: tr.querySelector('.nombre').value.trim(),
+        dni: tr.querySelector('.dni').value.trim(),
+        fecha_ingreso: tr.querySelector('.fecha_ingreso').value,
+        fecha_fin: tr.querySelector('.fecha_fin').value,
+        motivo: tr.querySelector('.motivo').value,
+        salario: tr.querySelector('.salario').value,
+        preaviso: r.preaviso, cesantia: r.cesantia, cesantia_proporcional: r.cesantia_proporcional,
+        vacaciones_proporcional: r.vacaciones_proporcional, aguinaldo_proporcional: r.aguinaldo_proporcional,
+        decimo_cuarto_proporcional: r.decimo_cuarto_proporcional, total_a_pagar: r.total_a_pagar,
+        url_constancia: r.url_constancia || '',
+        estado: tr.querySelector('.estado').firstChild ? tr.querySelector('.estado').firstChild.textContent.trim() : '',
+      };
+    });
+  if (!filas.length) { alert('No hay filas para exportar.'); return; }
+  // Formulario oculto: el navegador descarga el archivo directamente
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = 'exportar.php';
+  const campo = document.createElement('input');
+  campo.type = 'hidden';
+  campo.name = 'datos';
+  campo.value = JSON.stringify(filas);
+  form.appendChild(campo);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
 };
 
 document.getElementById('btnExportar').onclick = () => {
